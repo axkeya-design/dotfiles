@@ -50,7 +50,7 @@
         (button :class "quick-btn" :onclick "rofi -show drun &" " Apps"))
       (box :orientation "h" :space-evenly true :spacing 6
         (button :class "quick-btn" :onclick "firefox &" " Web")
-        (button :class "quick-btn" :onclick "kitty -e nvim &" " Nvim")
+        (button :class "quick-btn" :onclick "kitty -d ~ -e nvim &" " Nvim")
         (button :class "quick-btn" :onclick "kitty -e btop &" " Mon")))))
 
 (defwidget controls_widget []
