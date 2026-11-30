@@ -1,0 +1,106 @@
+(defpoll time_str   :interval "1s"  "date '+%H:%M'")
+(defpoll date_str   :interval "10m" "date '+%a, %d %b'")
+(defpoll uptime_str :interval "1m"  "uptime -p | sed 's/up //; s/ minutes/m/; s/ hours/h/; s/ days/d/'")
+(defpoll cpu_pct    :interval "2s"  "top -bn1 | awk '/Cpu\\(s\\)/ {printf \"%.0f%%\", $2 + $4}'")
+(defpoll ram_pct    :interval "2s"  "free | awk '/Mem:/ {printf \"%.0f%%\", $3/$2 * 100}'")
+(defpoll temp_c     :interval "5s"  "cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null | awk '{printf \"%.0f°C\", $1/1000}'")
+(defpoll disk_free  :interval "10m" "df -h / | awk 'NR==2 {print $4}'")
+(defpoll kernel_ver :interval "60m" "uname -r | cut -d'-' -f1")
+
+(defpoll vol_val    :interval "2s"  "pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | grep -oE '[0-9]+%' | head -n1; true")
+(defpoll vol_muted  :interval "2s"  "pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null | awk '{print $2}'; true")
+(defpoll bright_val :interval "2s"  "brightnessctl -m 2>/dev/null | awk -F',' '{print $4}'; true")
+
+(defwidget corner_widget []
+  (box :class "corner-box" :orientation "v" :space-evenly false :spacing 8
+    ;; Шапка: позывной + время
+    (box :class "top-row" :space-evenly false
+      (box :orientation "v" :space-evenly false :hexpand true :halign "start"
+        (label :class "user-tag" :halign "start" :text "Axkeya")
+        (label :class "date-tag" :halign "start" :text "${date_str} • up ${uptime_str}"))
+      (label :class "clock-tag" :halign "end" :text time_str))
+
+    (box :class "divider")
+
+    ;; Строка системных метрик
+    (box :class "metrics-row" :space-evenly true :spacing 6
+      (box :class "metric-pill" :orientation "v" :space-evenly false
+        (label :class "m-label" :text "CPU")
+        (label :class "m-val" :text cpu_pct))
+      (box :class "metric-pill" :orientation "v" :space-evenly false
+        (label :class "m-label" :text "RAM")
+        (label :class "m-val" :text ram_pct))
+      (box :class "metric-pill" :orientation "v" :space-evenly false
+        (label :class "m-label" :text "TEMP")
+        (label :class "m-val" :text temp_c))
+      (box :class "metric-pill" :orientation "v" :space-evenly false
+        (label :class "m-label" :text "FREE")
+        (label :class "m-val" :text disk_free)))
+
+    ;; Строка ядра
+    (box :class "info-strip" :space-evenly false
+      (label :class "info-item" :hexpand true :halign "start" :text "󰣇 Kernel ${kernel_ver}")
+      (label :class "info-item" :halign "end" :text "Hyprland • Eww"))
+
+    ;; Сетка запуска приложений (2x3)
+    (box :class "actions-grid" :orientation "v" :space-evenly true :spacing 6
+      (box :orientation "h" :space-evenly true :spacing 6
+        (button :class "quick-btn" :onclick "kitty ~ &" " Term")
+        (button :class "quick-btn" :onclick "kitty -e yazi ~ &" " Files")
+        (button :class "quick-btn" :onclick "rofi -show drun &" " Apps"))
+      (box :orientation "h" :space-evenly true :spacing 6
+        (button :class "quick-btn" :onclick "firefox &" " Web")
+        (button :class "quick-btn" :onclick "kitty -e nvim &" " Nvim")
+        (button :class "quick-btn" :onclick "kitty -e btop &" " Mon")))))
+
+(defwidget controls_widget []
+  (box :class "ctrl-box" :orientation "h" :space-evenly true :spacing 8
+    ;; Громкость: моментальное обновление через eww update
+    (box :class "ctrl-group" :orientation "h" :space-evenly false :spacing 5
+      (button :class "adj-btn"
+              :onclick "pactl set-sink-volume @DEFAULT_SINK@ -5% && eww update vol_val=\"$(pactl get-sink-volume @DEFAULT_SINK@ | grep -oE '[0-9]+%' | head -n1)\" &"
+              "-")
+      (button :class "mute-btn"
+              :hexpand true
+              :onclick "pactl set-sink-mute @DEFAULT_SINK@ toggle && eww update vol_muted=\"$(pactl get-sink-mute @DEFAULT_SINK@ | awk '{print $2}')\" &"
+              (label :class "ctrl-val"
+                     :text "${vol_muted == 'yes' ? '󰝟 MUTE' : ' ${vol_val != '' ? vol_val : 'N/A'}'}"))
+      (button :class "adj-btn"
+              :onclick "pactl set-sink-volume @DEFAULT_SINK@ +5% && eww update vol_val=\"$(pactl get-sink-volume @DEFAULT_SINK@ | grep -oE '[0-9]+%' | head -n1)\" &"
+              "+"))
+
+    ;; Яркость: моментальное обновление через eww update
+    (box :class "ctrl-group" :orientation "h" :space-evenly false :spacing 5
+      (button :class "adj-btn"
+              :onclick "brightnessctl set 5%- && eww update bright_val=\"$(brightnessctl -m | awk -F',' '{print $4}')\" &"
+              "-")
+      (label  :class "ctrl-val"
+              :hexpand true
+              :text "󰃠 ${bright_val != '' ? bright_val : 'N/A'}")
+      (button :class "adj-btn"
+              :onclick "brightnessctl set +5% && eww update bright_val=\"$(brightnessctl -m | awk -F',' '{print $4}')\" &"
+              "+"))))
+
+(defwindow dashboard
+  :monitor 0
+  :geometry (geometry :x "16px"
+                      :y "30px"
+                      :width "332px"
+                      :height "245px"
+                      :anchor "top right")
+  :stacking "bottom"
+  :exclusive false
+  :focusable false
+  (corner_widget))
+
+(defwindow controls_bar
+  :monitor 0
+  :geometry (geometry :x "16px"
+                      :y "289px"
+                      :width "332px"
+                      :height "46px"
+                      :anchor "top right")
+  :stacking "bottom"
+  :exclusive false
+  :focusable false
+  (controls_widget))
