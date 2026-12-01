@@ -179,8 +179,8 @@ hl.config({
     },
 })
 
-local ovToggle = hl.plugin.scrolloverview.overview("toggle")
-local ovSelect = hl.plugin.scrolloverview.overview("select")
+local ovToggle  = hl.plugin.scrolloverview.overview("toggle")
+local ovSelect  = hl.plugin.scrolloverview.overview("select")
 local winSelect = hl.plugin.scrolloverview.window("select")
 
 local function run(action)
@@ -198,11 +198,22 @@ local function ewwShow()
     hl.exec_cmd("eww open-many sys_dashboard sys_player")
 end
 
+local function closeOverview(selectItem)
+    if not overviewOpen then return end
+    overviewOpen = false
+
+    if selectItem then
+        run(winSelect)
+        run(ovSelect)
+    end
+
+    run(ovToggle)
+    ewwShow()
+end
+
 local function overviewToggle()
     if overviewOpen then
-        overviewOpen = false
-        run(ovToggle)
-        ewwShow()
+        closeOverview(false)
     else
         overviewOpen = true
         ewwHide()
@@ -219,13 +230,16 @@ hl.define_submap("scrolloverview", function()
     rawBind("j", hl.plugin.scrolloverview.navigate("down"))
 
     rawBind("return", function()
-        run(ovSelect)
-        run(winSelect)
-        overviewToggle()
+        closeOverview(true)
     end)
 
-    rawBind("escape",      overviewToggle)
-    rawBind("SUPER + Tab", overviewToggle)
+    rawBind("escape", function()
+        closeOverview(false)
+    end)
+
+    rawBind("SUPER + Tab", function()
+        closeOverview(false)
+    end)
 end)
 
 -- hyprgrass
