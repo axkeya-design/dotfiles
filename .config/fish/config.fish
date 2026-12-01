@@ -18,7 +18,7 @@ if status is-interactive
     alias csakura="csakura -c sky"
     alias cbonsai="cbonsai -li -k 4,3,12,11"
     alias pokego="pokego -r 1-8"
-    alias cmatrix="cmatrix -C blue -b"
+    alias matrix="neo-matrix -D -c blue -S 10"
     alias clock="tty-clock -c -C 4 -b"
     alias lavat="lavat -c blue"
 
