@@ -19,6 +19,7 @@ if status is-interactive
     alias cbonsai="cbonsai -li -k 4,3,12,11"
     alias pokego="pokego -r 1-8"
     alias matrix="neo-matrix -D -c blue -S 10"
+    alias cmatrix="cmatrix -C blue"
     alias clock="tty-clock -c -C 4 -b"
     alias lavat="lavat -c blue"
 
