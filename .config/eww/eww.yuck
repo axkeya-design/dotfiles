@@ -1,119 +1,87 @@
-;; --- Poll variables ---
-(defpoll time_hm   :interval "5s"  "date '+%H:%M'")
-(defpoll date_full :interval "60s" "date '+%a, %d %b %Y'")
-(defpoll uptime_s  :interval "60s" "uptime -p | sed 's/up //'")
+(defpoll sys_time :interval "10s" "date '+%H:%M · %d.%m'")
+(defpoll sys_cpu :interval "1s" "awk '/cpu / {usage=($2+$4)*100/($2+$4+$5); printf \"%.0f\", usage}' /proc/stat")
+(defpoll sys_ram :interval "1s" "free | awk '/Mem:/ {printf \"%.0f\", $3/$2 * 100}'")
+(defpoll sys_temp :interval "2s" "cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null | awk '{printf \"%.0f\", $1/1000}' || echo 0")
+(defpoll sys_disk :interval "30s" "df -h / | awk 'NR==2 {print $5}' | tr -d '%'")
+(defpoll sys_wifi :interval "5s" "nmcli -t -f active,ssid dev wifi 2>/dev/null | awk -F: '/^yes:/ {print $2; exit}' || iwgetid -r 2>/dev/null || echo 'OFFLINE'")
+(defpoll sys_bt :interval "5s" "bluetoothctl devices Connected 2>/dev/null | cut -d' ' -f3- | paste -sd ', ' - | sed 's/^$/NO BT/'")
 
-(defpoll cpu_usage :interval "2s"
-  "awk '/^cpu / {u=($2+$4)*100/($2+$4+$5); if(u<0)u=0; if(u>100)u=100; printf \"%.0f\", u}' /proc/stat")
+(defpoll media_track :interval "2s" "hyprctl clients -j 2>/dev/null | python3 -c 'import sys, json; data=json.load(sys.stdin); t=next((w.get(\"title\",\"\") for w in data if \"qmmp\" in w.get(\"class\",\"\").lower()), \"\"); print(t if t and t != \"Qmmp\" else \"No media\")' 2>/dev/null || echo 'No media'")
 
-(defpoll mem_used_pct :interval "2s"
-  "free | awk '/Mem:/ {p=$3/$2*100; if(p<0)p=0; if(p>100)p=100; printf \"%.0f\", p}'")
-
-(defpoll mem_human :interval "5s"
-  "free -h | awk '/Mem:/ {printf \"%s / %s\", $3, $2}'")
-
-;; Берём реальную температуру из coretemp/k10temp/acpitz или первый валидный temp1_input (< 100°C)
-(defpoll temp_c :interval "2s"
-  "for h in /sys/class/hwmon/hwmon*; do
-     name=$(cat \"$h/name\" 2>/dev/null)
-     case \"$name\" in
-       coretemp|k10temp|acpitz|zenpower)
-         t=$(awk '{v=int($1/1000); if(v>0 && v<110){print v; exit}}' \"$h/temp1_input\" 2>/dev/null)
-         [ -n \"$t\" ] && echo \"$t\" && exit 0
-         ;;
-     esac
-   done
-   for f in /sys/class/hwmon/hwmon*/temp1_input; do
-     t=$(awk '{v=int($1/1000); if(v>0 && v<110){print v; exit}}' \"$f\" 2>/dev/null)
-     [ -n \"$t\" ] && echo \"$t\" && exit 0
-   done
-   sensors 2>/dev/null | grep -oE '\\+[0-9]+(\\.[0-9]+)?°C' | head -n1 | tr -d '+°C' | awk '{printf \"%.0f\", $1}' || echo 0")
-
-(defpoll vol_pct :interval "2s"
-  "wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk '{v=$2*100; if(v>100)v=100; printf \"%.0f\", v}' || pamixer --get-volume 2>/dev/null || echo 0")
-
-(defpoll vol_muted :interval "2s"
-  "wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | grep -q MUTED && echo 'true' || echo 'false'")
-
-(defpoll bat_pct :interval "10s"
-  "cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -n1 || echo 100")
-
-(defpoll bat_status :interval "10s"
-  "cat /sys/class/power_supply/BAT*/status 2>/dev/null | head -n1 || echo 'Unknown'")
-
-(defpoll kbd_layout :interval "1s"
-  "hyprctl devices -j 2>/dev/null | jq -r '.keyboards[] | select(.main == true) | .active_keymap' | head -c2 | tr '[:lower:]' '[:upper:]' || echo 'EN'")
-
-;; --- Widgets ---
-(defwidget header_bar []
+(defwidget dash_header []
   (box :class "dash-header" :orientation "h" :space-evenly false
-    (label :class "arch-icon" :text "󰣇")
-    (label :class "sep-icon" :text "❯")
-    (label :class "dash-title" :limit-width 20 :text "SYS MONITOR")
-    (box :hexpand true)
-    (label :class "kbd-badge" :text { "󰌌 " + kbd_layout })))
+    (label :class "dash-title" :halign "start" :hexpand true :text "axkeya@archlinux")
+    (label :class "dash-time" :halign "end" :text sys_time)))
 
-(defwidget clock_card []
-  (box :class "dash-card clock-card" :orientation "v" :space-evenly false
-    (label :class "clock-time" :text { "󰥔 " + time_hm })
-    (label :class "clock-date" :text { "󰃭 " + date_full })
-    (label :class "clock-sub"  :text { "󰅐 up " + uptime_s })))
+(defwidget dash_bars []
+  (box :class "dash-section" :orientation "v" :space-evenly false :spacing 8
+    (box :class "metric-row" :orientation "v" :spacing 3
+      (box :orientation "h"
+        (label :class "metric-label" :halign "start" :hexpand true :text "CPU")
+        (label :class "metric-val" :halign "end" :text "${sys_cpu}% · ${sys_temp}°C"))
+      (scale :class "bar-cpu" :value sys_cpu :min 0 :max 100 :active false))
+    (box :class "metric-row" :orientation "v" :spacing 3
+      (box :orientation "h"
+        (label :class "metric-label" :halign "start" :hexpand true :text "RAM")
+        (label :class "metric-val" :halign "end" :text "${sys_ram}%"))
+      (scale :class "bar-ram" :value sys_ram :min 0 :max 100 :active false))
+    (box :class "metric-row" :orientation "v" :spacing 3
+      (box :orientation "h"
+        (label :class "metric-label" :halign "start" :hexpand true :text "DISK /")
+        (label :class "metric-val" :halign "end" :text "${sys_disk}%"))
+      (scale :class "bar-disk" :value sys_disk :min 0 :max 100 :active false))))
 
-(defwidget metric_row [icon label value pct is_crit]
-  (box :class { is_crit ? "metric-row crit" : "metric-row" } :orientation "v" :space-evenly false :spacing 4
-    (box :orientation "h" :space-evenly false
-      (label :class "metric-label" :text { icon + " " + label })
-      (box :hexpand true)
-      (label :class "metric-val" :text value))
-    (progress :class "metric-bar" :value { pct })))
+(defwidget dash_footer []
+  (box :class "dash-footer" :orientation "h" :spacing 8
+    (box :class "chip" :orientation "h" :halign "fill" :hexpand true
+      (label :class "chip-text" :limit-width 15 :text "󰖩 ${sys_wifi == '' ? 'OFFLINE' : sys_wifi}"))
+    (box :class "chip" :orientation "h" :halign "fill" :hexpand true
+      (label :class "chip-text" :limit-width 15 :text "󰂯 ${sys_bt == '' ? 'NO BT' : sys_bt}"))))
 
-(defwidget sys_card []
-  (box :class "dash-card" :orientation "v" :space-evenly false :spacing 10
-    (metric_row
-      :icon ""
-      :label "CPU"
-      :value { cpu_usage + "%" }
-      :pct { cpu_usage }
-      :is_crit { cpu_usage >= 85 })
-    (metric_row
-      :icon ""
-      :label "RAM"
-      :value { mem_used_pct + "% (" + mem_human + ")" }
-      :pct { mem_used_pct }
-      :is_crit { mem_used_pct >= 90 })
-    (metric_row
-      :icon { temp_c >= 80 ? "" : (temp_c >= 55 ? "" : "") }
-      :label "TEMP"
-      :value { temp_c + "°C" }
-      :pct { temp_c > 100 ? 100 : (temp_c < 0 ? 0 : temp_c) }
-      :is_crit { temp_c >= 80 })))
+(defwidget dashboard []
+  (box :class "dash-root" :orientation "v" :space-evenly false :spacing 10
+    (dash_header)
+    (dash_bars)
+    (dash_footer)))
 
-(defwidget io_card []
-  (box :class "dash-card io-card" :orientation "h" :space-evenly true :spacing 8
-    (box :class { vol_muted == "true" ? "io-tile muted" : "io-tile" } :orientation "v" :space-evenly false
-      (label :class "io-icon" :text { vol_muted == "true" ? "󰝟" : "󰕾" })
-      (label :class "io-label" :text { vol_muted == "true" ? "MUTED" : (vol_pct + "%") }))
-    (box :class { bat_pct <= 15 ? "io-tile crit" : (bat_pct <= 30 ? "io-tile warn" : "io-tile") } :orientation "v" :space-evenly false
-      (label :class "io-icon" :text { bat_status == "Charging" ? "󱐋" : (bat_status == "Full" ? "" : "󰁹") })
-      (label :class "io-label" :text { bat_pct + "%" }))))
+(defwidget player_panel []
+  (box :class "dash-root player-root" :orientation "v" :space-evenly false :spacing 10
+    (box :class "player-top" :orientation "h" :space-evenly false
+      (label :class "player-track"
+             :halign "start"
+             :hexpand true
+             :limit-width 28
+             :text media_track))
+    (box :class "player-controls" :orientation "h" :spacing 8
+      (button :class "player-btn"
+              :onclick "qmmp --previous 2>/dev/null; sleep 0.3; eww poll media_track"
+              "󰒮")
+      (button :class "player-btn player-btn-main"
+              :onclick "qmmp --play-pause 2>/dev/null"
+              "󰐊")
+      (button :class "player-btn"
+              :onclick "qmmp --next 2>/dev/null; sleep 0.3; eww poll media_track"
+              "󰒭"))))
 
-(defwidget dashboard_ui []
-  (box :class "dash-root" :orientation "v" :space-evenly false :spacing 8
-    (header_bar)
-    (clock_card)
-    (sys_card)
-    (io_card)))
-
-;; --- Window (behind all normal windows, higher up) ---
-(defwindow dashboard
+(defwindow sys_dashboard
   :monitor 0
-  :stacking "bg"
-  :focusable false
+  :geometry (geometry :x "15px"
+                      :y "20px"
+                      :width "300px"
+                      :anchor "top right")
+  :stacking "bottom"
   :exclusive false
-  :geometry (geometry
-    :anchor "top right"
-    :x "12px"
-    :y "38px"
-    :width "330px"
-    :height "345px")
-  (dashboard_ui))
+  :focusable false
+  (dashboard))
+
+(defwindow sys_player
+  :monitor 0
+  :geometry (geometry :x "320px"
+                      :y "20px"
+                      :width "245px"
+                      :anchor "top right")
+  :stacking "bottom"
+  :exclusive false
+  :focusable false
+  (player_panel))
+

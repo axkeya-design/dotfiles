@@ -1,20 +1,127 @@
+$bg-main: rgba(26, 32, 42, 0.92);
+$bg-card: rgba(34, 42, 55, 0.95);
+$border-cyan: #1fc8f5;
+$cyan: #22d3ee;
+$blue-text: #4aa8f0;
+$blue-mid: #2f8fdc;
+$text-main: #dce9f7;
+$text-dim: #4aa8f0;
+$trough: rgba(20, 28, 42, 0.95);
+
+* {
+  all: unset;
+  font-family: "JetBrainsMono Nerd Font", "FiraCode Nerd Font", monospace;
+}
+
+window {
+  background: transparent;
+}
+
 .dash-root {
-  background-color: $bg-panel;
-  border: 1.5px solid $border-neon;
-  border-radius: 8px;
-  padding: 10px;
-  color: $blue-main;
+  background-color: $bg-main;
+  border: 2px solid $border-cyan;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.player-root {
+  padding: 11px 13px;
+}
+
+.player-top {
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(74, 168, 240, 0.3);
+}
+
+.dash-header {
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(74, 168, 240, 0.3);
 }
 
 .dash-title {
-  color: $cyan-bright;
-  font-size: 11px;
-  letter-spacing: 0.8px;
+  color: $cyan;
+  font-size: 13px;
+  font-weight: bold;
 }
 
-.dash-card {
+.dash-time {
+  color: $blue-text;
+  font-size: 12px;
+}
+
+.metric-label {
+  color: $text-main;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.metric-val {
+  color: $blue-text;
+  font-size: 11px;
+}
+
+scale trough {
+  background-color: $trough;
+  border-radius: 999px;
+  min-height: 6px;
+}
+
+.bar-cpu trough highlight {
+  background: linear-gradient(90deg, $blue-mid, $cyan);
+  border-radius: 999px;
+}
+
+.bar-ram trough highlight {
+  background: linear-gradient(90deg, #1f6fd0, $blue-text);
+  border-radius: 999px;
+}
+
+.bar-disk trough highlight {
+  background: linear-gradient(90deg, #2f8fdc, #5fd4f0);
+  border-radius: 999px;
+}
+
+.player-track {
+  color: $text-main;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.player-btn {
   background-color: $bg-card;
-  border: 1px solid rgba(56, 182, 255, 0.25);
-  border-radius: 6px;
-  padding: 8px 10px;
+  border: 1px solid rgba(31, 200, 245, 0.45);
+  border-radius: 8px;
+  padding: 5px 10px;
+  color: $blue-text;
+  font-size: 12px;
+  transition: all 140ms ease;
+}
+
+.player-btn:hover {
+  background-color: rgba(31, 200, 245, 0.16);
+  border-color: $border-cyan;
+  color: $cyan;
+}
+
+.player-btn-main {
+  color: $text-main;
+}
+
+.player-btn-main.active {
+  background-color: rgba(47, 143, 220, 0.3);
+  border-color: $border-cyan;
+  color: $cyan;
+}
+
+.chip {
+  background-color: $bg-card;
+  border: 1px solid rgba(31, 200, 245, 0.45);
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+
+.chip-text {
+  color: $blue-text;
+  font-size: 10px;
+  font-weight: bold;
 }
