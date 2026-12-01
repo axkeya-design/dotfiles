@@ -6,7 +6,45 @@
 (defpoll sys_wifi :interval "5s" "nmcli -t -f active,ssid dev wifi 2>/dev/null | awk -F: '/^yes:/ {print $2; exit}' || iwgetid -r 2>/dev/null || echo 'OFFLINE'")
 (defpoll sys_bt :interval "5s" "bluetoothctl devices Connected 2>/dev/null | cut -d' ' -f3- | paste -sd ', ' - | sed 's/^$/NO BT/'")
 
-(defpoll media_track :interval "2s" "hyprctl clients -j 2>/dev/null | python3 -c 'import sys, json; data=json.load(sys.stdin); t=next((w.get(\"title\",\"\") for w in data if \"qmmp\" in w.get(\"class\",\"\").lower()), \"\"); print(t if t and t != \"Qmmp\" else \"No media\")' 2>/dev/null || echo 'No media'")
+(deflisten media
+  :initial r#"{"title":"No media","playing":false}"#
+  r#"
+trap 'kill 0' EXIT
+emit() {
+  LC_ALL=C pactl list sink-inputs | awk '
+    function esc(s) { gsub(/[\\"]/, "", s); return s }
+    function val(s) { match(s, /"/); s = substr(s, RSTART + 1); sub(/"$/, "", s); return s }
+    /^Sink Input #/ { n++ }
+    /Corked:/ { pl[n] = ($2 == "no") }
+    /media.name = / { nm[n] = val($0) }
+    /application.name = / { ap[n] = val($0) }
+    /application.process.binary = / { bi[n] = tolower(val($0)) }
+    END {
+      if (n == 0) { print "{\"title\":\"No media\",\"playing\":false}"; exit }
+      k = 1
+      for (i = 1; i <= n; i++) if (pl[i]) { k = i; break }
+      t = nm[k]; lt = tolower(t)
+      if (t == "" || lt ~ /^(playback|audio stream|audiostream|playback stream|playing audio|stream|output|audio)$/ || lt == tolower(ap[k])) {
+        cmd = "hyprctl clients 2>/dev/null"
+        while ((cmd | getline line) > 0) {
+          if (line ~ /^[ \t]*class:/) { c = tolower(line); sub(/^[ \t]*class: */, "", c) }
+          else if (line ~ /^[ \t]*title:/) {
+            w = line; sub(/^[ \t]*title: */, "", w)
+            if (c != "" && w != "" && (index(c, bi[k]) || index(bi[k], c))) { t = w; break }
+          }
+        }
+        close(cmd)
+        if (t == nm[k] || t == "") t = (ap[k] != "" ? ap[k] : "Unknown")
+      }
+      printf "{\"title\":\"%s\",\"playing\":%s}\n", esc(t), (pl[k] ? "true" : "false")
+    }'
+}
+emit
+( while sleep 2; do emit; done ) &
+pactl subscribe | while read -r l; do
+  case "$l" in *sink-input*) emit ;; esac
+done
+"#)
 
 (defwidget dash_header []
   (box :class "dash-header" :orientation "h" :space-evenly false
@@ -51,16 +89,16 @@
              :halign "start"
              :hexpand true
              :limit-width 28
-             :text media_track))
+             :text {media.title}))
     (box :class "player-controls" :orientation "h" :spacing 8
       (button :class "player-btn"
-              :onclick "qmmp --previous 2>/dev/null; sleep 0.3; eww poll media_track"
+              :onclick r#"p=$(dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ListNames | grep -o 'org.mpris.MediaPlayer2[^ "]*' | head -n1); [ -n "$p" ] && dbus-send --session --type=method_call --dest=$p /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.Previous"#
               "󰒮")
-      (button :class "player-btn player-btn-main"
-              :onclick "qmmp --play-pause 2>/dev/null"
-              "󰐊")
+      (button :class "player-btn player-btn-main ${media.playing ? 'active' : ''}"
+              :onclick r#"p=$(dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ListNames | grep -o 'org.mpris.MediaPlayer2[^ "]*' | head -n1); [ -n "$p" ] && dbus-send --session --type=method_call --dest=$p /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.PlayPause"#
+              {media.playing ? "󰏤" : "󰐊"})
       (button :class "player-btn"
-              :onclick "qmmp --next 2>/dev/null; sleep 0.3; eww poll media_track"
+              :onclick r#"p=$(dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ListNames | grep -o 'org.mpris.MediaPlayer2[^ "]*' | head -n1); [ -n "$p" ] && dbus-send --session --type=method_call --dest=$p /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.Next"#
               "󰒭"))))
 
 (defwindow sys_dashboard
@@ -84,4 +122,3 @@
   :exclusive false
   :focusable false
   (player_panel))
-
