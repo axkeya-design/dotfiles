@@ -1,106 +1,119 @@
-(defpoll time_str   :interval "1s"  "date '+%H:%M'")
-(defpoll date_str   :interval "10m" "date '+%a, %d %b'")
-(defpoll uptime_str :interval "1m"  "uptime -p | sed 's/up //; s/ minutes/m/; s/ hours/h/; s/ days/d/'")
-(defpoll cpu_pct    :interval "2s"  "top -bn1 | awk '/Cpu\\(s\\)/ {printf \"%.0f%%\", $2 + $4}'")
-(defpoll ram_pct    :interval "2s"  "free | awk '/Mem:/ {printf \"%.0f%%\", $3/$2 * 100}'")
-(defpoll temp_c     :interval "5s"  "cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null | awk '{printf \"%.0f°C\", $1/1000}'")
-(defpoll disk_free  :interval "10m" "df -h / | awk 'NR==2 {print $4}'")
-(defpoll kernel_ver :interval "60m" "uname -r | cut -d'-' -f1")
+;; --- Poll variables ---
+(defpoll time_hm   :interval "5s"  "date '+%H:%M'")
+(defpoll date_full :interval "60s" "date '+%a, %d %b %Y'")
+(defpoll uptime_s  :interval "60s" "uptime -p | sed 's/up //'")
 
-(defpoll vol_val    :interval "2s"  "pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | grep -oE '[0-9]+%' | head -n1; true")
-(defpoll vol_muted  :interval "2s"  "pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null | awk '{print $2}'; true")
-(defpoll bright_val :interval "2s"  "brightnessctl -m 2>/dev/null | awk -F',' '{print $4}'; true")
+(defpoll cpu_usage :interval "2s"
+  "awk '/^cpu / {u=($2+$4)*100/($2+$4+$5); if(u<0)u=0; if(u>100)u=100; printf \"%.0f\", u}' /proc/stat")
 
-(defwidget corner_widget []
-  (box :class "corner-box" :orientation "v" :space-evenly false :spacing 8
-    ;; Шапка: позывной + время
-    (box :class "top-row" :space-evenly false
-      (box :orientation "v" :space-evenly false :hexpand true :halign "start"
-        (label :class "user-tag" :halign "start" :text "Axkeya")
-        (label :class "date-tag" :halign "start" :text "${date_str} • up ${uptime_str}"))
-      (label :class "clock-tag" :halign "end" :text time_str))
+(defpoll mem_used_pct :interval "2s"
+  "free | awk '/Mem:/ {p=$3/$2*100; if(p<0)p=0; if(p>100)p=100; printf \"%.0f\", p}'")
 
-    (box :class "divider")
+(defpoll mem_human :interval "5s"
+  "free -h | awk '/Mem:/ {printf \"%s / %s\", $3, $2}'")
 
-    ;; Строка системных метрик
-    (box :class "metrics-row" :space-evenly true :spacing 6
-      (box :class "metric-pill" :orientation "v" :space-evenly false
-        (label :class "m-label" :text "CPU")
-        (label :class "m-val" :text cpu_pct))
-      (box :class "metric-pill" :orientation "v" :space-evenly false
-        (label :class "m-label" :text "RAM")
-        (label :class "m-val" :text ram_pct))
-      (box :class "metric-pill" :orientation "v" :space-evenly false
-        (label :class "m-label" :text "TEMP")
-        (label :class "m-val" :text temp_c))
-      (box :class "metric-pill" :orientation "v" :space-evenly false
-        (label :class "m-label" :text "FREE")
-        (label :class "m-val" :text disk_free)))
+;; Берём реальную температуру из coretemp/k10temp/acpitz или первый валидный temp1_input (< 100°C)
+(defpoll temp_c :interval "2s"
+  "for h in /sys/class/hwmon/hwmon*; do
+     name=$(cat \"$h/name\" 2>/dev/null)
+     case \"$name\" in
+       coretemp|k10temp|acpitz|zenpower)
+         t=$(awk '{v=int($1/1000); if(v>0 && v<110){print v; exit}}' \"$h/temp1_input\" 2>/dev/null)
+         [ -n \"$t\" ] && echo \"$t\" && exit 0
+         ;;
+     esac
+   done
+   for f in /sys/class/hwmon/hwmon*/temp1_input; do
+     t=$(awk '{v=int($1/1000); if(v>0 && v<110){print v; exit}}' \"$f\" 2>/dev/null)
+     [ -n \"$t\" ] && echo \"$t\" && exit 0
+   done
+   sensors 2>/dev/null | grep -oE '\\+[0-9]+(\\.[0-9]+)?°C' | head -n1 | tr -d '+°C' | awk '{printf \"%.0f\", $1}' || echo 0")
 
-    ;; Строка ядра
-    (box :class "info-strip" :space-evenly false
-      (label :class "info-item" :hexpand true :halign "start" :text "󰣇 Kernel ${kernel_ver}")
-      (label :class "info-item" :halign "end" :text "Hyprland • Eww"))
+(defpoll vol_pct :interval "2s"
+  "wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk '{v=$2*100; if(v>100)v=100; printf \"%.0f\", v}' || pamixer --get-volume 2>/dev/null || echo 0")
 
-    ;; Сетка запуска приложений (2x3)
-    (box :class "actions-grid" :orientation "v" :space-evenly true :spacing 6
-      (box :orientation "h" :space-evenly true :spacing 6
-        (button :class "quick-btn" :onclick "kitty ~ &" " Term")
-        (button :class "quick-btn" :onclick "kitty -e yazi ~ &" " Files")
-        (button :class "quick-btn" :onclick "rofi -show drun &" " Apps"))
-      (box :orientation "h" :space-evenly true :spacing 6
-        (button :class "quick-btn" :onclick "firefox &" " Web")
-        (button :class "quick-btn" :onclick "kitty -d ~ -e nvim &" " Nvim")
-        (button :class "quick-btn" :onclick "kitty -e btop &" " Mon")))))
+(defpoll vol_muted :interval "2s"
+  "wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | grep -q MUTED && echo 'true' || echo 'false'")
 
-(defwidget controls_widget []
-  (box :class "ctrl-box" :orientation "h" :space-evenly true :spacing 8
-    ;; Громкость: моментальное обновление через eww update
-    (box :class "ctrl-group" :orientation "h" :space-evenly false :spacing 5
-      (button :class "adj-btn"
-              :onclick "pactl set-sink-volume @DEFAULT_SINK@ -5% && eww update vol_val=\"$(pactl get-sink-volume @DEFAULT_SINK@ | grep -oE '[0-9]+%' | head -n1)\" &"
-              "-")
-      (button :class "mute-btn"
-              :hexpand true
-              :onclick "pactl set-sink-mute @DEFAULT_SINK@ toggle && eww update vol_muted=\"$(pactl get-sink-mute @DEFAULT_SINK@ | awk '{print $2}')\" &"
-              (label :class "ctrl-val"
-                     :text "${vol_muted == 'yes' ? '󰝟 MUTE' : ' ${vol_val != '' ? vol_val : 'N/A'}'}"))
-      (button :class "adj-btn"
-              :onclick "pactl set-sink-volume @DEFAULT_SINK@ +5% && eww update vol_val=\"$(pactl get-sink-volume @DEFAULT_SINK@ | grep -oE '[0-9]+%' | head -n1)\" &"
-              "+"))
+(defpoll bat_pct :interval "10s"
+  "cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -n1 || echo 100")
 
-    ;; Яркость: моментальное обновление через eww update
-    (box :class "ctrl-group" :orientation "h" :space-evenly false :spacing 5
-      (button :class "adj-btn"
-              :onclick "brightnessctl set 5%- && eww update bright_val=\"$(brightnessctl -m | awk -F',' '{print $4}')\" &"
-              "-")
-      (label  :class "ctrl-val"
-              :hexpand true
-              :text "󰃠 ${bright_val != '' ? bright_val : 'N/A'}")
-      (button :class "adj-btn"
-              :onclick "brightnessctl set +5% && eww update bright_val=\"$(brightnessctl -m | awk -F',' '{print $4}')\" &"
-              "+"))))
+(defpoll bat_status :interval "10s"
+  "cat /sys/class/power_supply/BAT*/status 2>/dev/null | head -n1 || echo 'Unknown'")
 
+(defpoll kbd_layout :interval "1s"
+  "hyprctl devices -j 2>/dev/null | jq -r '.keyboards[] | select(.main == true) | .active_keymap' | head -c2 | tr '[:lower:]' '[:upper:]' || echo 'EN'")
+
+;; --- Widgets ---
+(defwidget header_bar []
+  (box :class "dash-header" :orientation "h" :space-evenly false
+    (label :class "arch-icon" :text "󰣇")
+    (label :class "sep-icon" :text "❯")
+    (label :class "dash-title" :limit-width 20 :text "SYS MONITOR")
+    (box :hexpand true)
+    (label :class "kbd-badge" :text { "󰌌 " + kbd_layout })))
+
+(defwidget clock_card []
+  (box :class "dash-card clock-card" :orientation "v" :space-evenly false
+    (label :class "clock-time" :text { "󰥔 " + time_hm })
+    (label :class "clock-date" :text { "󰃭 " + date_full })
+    (label :class "clock-sub"  :text { "󰅐 up " + uptime_s })))
+
+(defwidget metric_row [icon label value pct is_crit]
+  (box :class { is_crit ? "metric-row crit" : "metric-row" } :orientation "v" :space-evenly false :spacing 4
+    (box :orientation "h" :space-evenly false
+      (label :class "metric-label" :text { icon + " " + label })
+      (box :hexpand true)
+      (label :class "metric-val" :text value))
+    (progress :class "metric-bar" :value { pct })))
+
+(defwidget sys_card []
+  (box :class "dash-card" :orientation "v" :space-evenly false :spacing 10
+    (metric_row
+      :icon ""
+      :label "CPU"
+      :value { cpu_usage + "%" }
+      :pct { cpu_usage }
+      :is_crit { cpu_usage >= 85 })
+    (metric_row
+      :icon ""
+      :label "RAM"
+      :value { mem_used_pct + "% (" + mem_human + ")" }
+      :pct { mem_used_pct }
+      :is_crit { mem_used_pct >= 90 })
+    (metric_row
+      :icon { temp_c >= 80 ? "" : (temp_c >= 55 ? "" : "") }
+      :label "TEMP"
+      :value { temp_c + "°C" }
+      :pct { temp_c > 100 ? 100 : (temp_c < 0 ? 0 : temp_c) }
+      :is_crit { temp_c >= 80 })))
+
+(defwidget io_card []
+  (box :class "dash-card io-card" :orientation "h" :space-evenly true :spacing 8
+    (box :class { vol_muted == "true" ? "io-tile muted" : "io-tile" } :orientation "v" :space-evenly false
+      (label :class "io-icon" :text { vol_muted == "true" ? "󰝟" : "󰕾" })
+      (label :class "io-label" :text { vol_muted == "true" ? "MUTED" : (vol_pct + "%") }))
+    (box :class { bat_pct <= 15 ? "io-tile crit" : (bat_pct <= 30 ? "io-tile warn" : "io-tile") } :orientation "v" :space-evenly false
+      (label :class "io-icon" :text { bat_status == "Charging" ? "󱐋" : (bat_status == "Full" ? "" : "󰁹") })
+      (label :class "io-label" :text { bat_pct + "%" }))))
+
+(defwidget dashboard_ui []
+  (box :class "dash-root" :orientation "v" :space-evenly false :spacing 8
+    (header_bar)
+    (clock_card)
+    (sys_card)
+    (io_card)))
+
+;; --- Window (behind all normal windows, higher up) ---
 (defwindow dashboard
   :monitor 0
-  :geometry (geometry :x "16px"
-                      :y "30px"
-                      :width "332px"
-                      :height "245px"
-                      :anchor "top right")
-  :stacking "bottom"
-  :exclusive false
+  :stacking "bg"
   :focusable false
-  (corner_widget))
-
-(defwindow controls_bar
-  :monitor 0
-  :geometry (geometry :x "16px"
-                      :y "289px"
-                      :width "332px"
-                      :height "46px"
-                      :anchor "top right")
-  :stacking "bottom"
   :exclusive false
-  :focusable false
-  (controls_widget))
+  :geometry (geometry
+    :anchor "top right"
+    :x "12px"
+    :y "38px"
+    :width "330px"
+    :height "345px")
+  (dashboard_ui))

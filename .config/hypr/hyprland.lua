@@ -45,7 +45,7 @@ hl.config({
 --------------------------------------------------------------------------------
 
 hl.on("hyprland.start", function()
-	hl.exec_cmd("hyprpm reload")
+    hl.exec_cmd("hyprpm reload")
     hl.exec_cmd("cbatticon")
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
     hl.exec_cmd("nm-applet")
@@ -55,7 +55,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("~/.config/hypr/scripts/bt-vol-guard.sh")
 
     hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'")
-	hl.exec_cmd("gsettings set org.gnome.desktop.interface gtk-theme 'catppuccin-mocha-blue-standard+default'")
+    hl.exec_cmd("gsettings set org.gnome.desktop.interface gtk-theme 'catppuccin-mocha-blue-standard+default'")
 end)
 
 --------------------------------------------------------------------------------
@@ -172,39 +172,90 @@ hl.config({
         scrolloverview = {
             scale         = 0.5,
             workspace_gap = 20,
-            layout        = "vertical",  
-            wallpaper     = 0,          
+            layout        = "vertical",
+            wallpaper     = 0,
         },
     },
 })
 
--- show all workspaces
-hl.bind("SUPER + Tab", function()
-    hl.plugin.scrolloverview.overview("toggle")
-end)
+rawBind("SUPER + Tab", hl.plugin.scrolloverview.overview("toggle"))
 
--- keybindings
 hl.define_submap("scrolloverview", function()
     rawBind("h", hl.plugin.scrolloverview.navigate("left"))
     rawBind("l", hl.plugin.scrolloverview.navigate("right"))
     rawBind("k", hl.plugin.scrolloverview.navigate("up"))
     rawBind("j", hl.plugin.scrolloverview.navigate("down"))
 
-	rawBind("return", function()
-		hl.plugin.scrolloverview.overview("select")
-		hl.plugin.scrolloverview.window("select")
-		hl.plugin.scrolloverview.overview("off")
-	end)
-
-    rawBind("escape", hl.plugin.scrolloverview.overview("off"))
-
-    rawBind("mouse:272", function()
+    rawBind("return", function()
         hl.plugin.scrolloverview.overview("select")
         hl.plugin.scrolloverview.window("select")
         hl.plugin.scrolloverview.overview("off")
-    end, { mouse = true })
+    end)
 
+    rawBind("escape",      hl.plugin.scrolloverview.overview("off"))
+    rawBind("SUPER + Tab", hl.plugin.scrolloverview.overview("off"))
 end)
+
+-- hyprgrass
+if hl.plugin and hl.plugin.hyprgrass then
+    hl.config({
+        plugin = {
+            hyprgrass = {
+                long_press_delay            = 300,
+                resize_on_border_long_press = true,
+                edge_margin                 = 20,
+            },
+        },
+    })
+
+    local function touchBind(pattern, action)
+        hl.plugin.hyprgrass.bind({ pattern = pattern, action = action })
+    end
+
+    local function is_window_fullscreen(win)
+        if not win then return false end
+        return win.fullscreen == true or (type(win.fullscreen) == "number" and win.fullscreen ~= 0)
+    end
+
+    hl.plugin.hyprgrass.gesture({
+        pattern = { kind = "swipe", fingers = 3, direction = "horizontal" },
+        action  = "workspace",
+    })
+
+    hl.plugin.hyprgrass.gesture({
+        pattern = { kind = "edge", origin = "up", direction = "down" },
+        action  = "special",
+    })
+
+    touchBind({ kind = "pinch", fingers = 2, direction = "zoomout" }, function()
+        local win = hl.get_active_window()
+        if win and is_window_fullscreen(win) then
+            hl.dispatch(hl.dsp.window.fullscreen())
+        end
+    end)
+
+    touchBind({ kind = "pinch", fingers = 2, direction = "zoomin" }, function()
+        local win = hl.get_active_window()
+        if win and not is_window_fullscreen(win) then
+            hl.dispatch(hl.dsp.window.fullscreen())
+        end
+    end)
+
+    touchBind({ kind = "swipe", fingers = 3, direction = "down" }, hl.dsp.window.close())
+
+    touchBind({ kind = "edge", origin = "down", direction = "up" }, hl.dsp.exec_cmd(menu))
+
+    touchBind({ kind = "edge", origin = "left", direction = "right" },
+              hl.dsp.exec_cmd("~/.config/rofi/scripts/rofi-bluetooth.sh"))
+
+    touchBind({ kind = "edge", origin = "right", direction = "left" },
+              hl.dsp.exec_cmd("~/.config/rofi/scripts/rofi-wifi.sh"))
+
+    touchBind({ kind = "tap", fingers = 3 }, hl.dsp.exec_cmd(terminal))
+
+	touchBind({ kind = "swipe", fingers = 2, direction = "left" },  hl.dsp.focus({ direction = "right" }))
+	touchBind({ kind = "swipe", fingers = 2, direction = "right" }, hl.dsp.focus({ direction = "left" }))
+end
 
 --------------------------------------------------------------------------------
 -- LAYERS (rofi)
@@ -446,7 +497,7 @@ hl.bind(mainMod .. " + Escape",          hl.dsp.exec_cmd("~/.config/rofi/scripts
 hl.bind(mainMod .. " + SHIFT + Escape",  hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
 hl.bind(mainMod .. " + SHIFT + R",       hl.dsp.exec_cmd("systemctl reboot"))
 hl.bind(mainMod .. " + SHIFT + X",       hl.dsp.exec_cmd("systemctl poweroff"))
-hl.bind(mainMod .. " + ALT + L",        hl.dsp.exec_cmd("hyprlock"))
+hl.bind(mainMod .. " + ALT + L",         hl.dsp.exec_cmd("hyprlock"))
 
 ---- Wallpaper and bar -----------------------------------------------------
 

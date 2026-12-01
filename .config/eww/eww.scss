@@ -1,128 +1,20 @@
-window.dashboard,
-window.controls_bar {
-  background-color: transparent;
+.dash-root {
+  background-color: $bg-panel;
+  border: 1.5px solid $border-neon;
+  border-radius: 8px;
+  padding: 10px;
+  color: $blue-main;
 }
 
-.corner-box {
-  background-color: rgba(6, 15, 30, 0.85);
-  border: 1px solid #00d8ff;
-  border-radius: 10px;
-  padding: 12px;
-  font-family: "JetBrainsMono Nerd Font", monospace;
+.dash-title {
+  color: $cyan-bright;
+  font-size: 11px;
+  letter-spacing: 0.8px;
 }
 
-.user-tag {
-  color: #00d8ff;
-  font-size: 13px;
-  font-weight: bold;
-}
-
-.date-tag {
-  color: #8ab4dc;
-  font-size: 10px;
-  margin-top: 2px;
-}
-
-.clock-tag {
-  color: #e6f1ff;
-  font-size: 22px;
-  font-weight: bold;
-}
-
-.divider {
-  background-color: rgba(0, 216, 255, 0.25);
-  min-height: 1px;
-}
-
-.metric-pill {
-  background-color: #091930;
-  border: 1px solid rgba(0, 216, 255, 0.28);
-  border-radius: 7px;
-  padding: 5px 6px;
-}
-
-.m-label {
-  color: #6b99c4;
-  font-size: 9px;
-  font-weight: bold;
-}
-
-.m-val {
-  color: #00d8ff;
-  font-size: 12px;
-  font-weight: bold;
-  margin-top: 2px;
-  transition: color 120ms ease-in-out;
-}
-
-.info-strip {
-  background-color: rgba(9, 25, 48, 0.65);
+.dash-card {
+  background-color: $bg-card;
+  border: 1px solid rgba(56, 182, 255, 0.25);
   border-radius: 6px;
-  padding: 4px 8px;
-}
-
-.info-item {
-  color: #9ec5e8;
-  font-size: 10px;
-}
-
-.quick-btn,
-.quick-btn:hover,
-.quick-btn:active,
-.quick-btn:focus {
-  background-color: #091930;
-  border: 1px solid rgba(0, 216, 255, 0.35);
-  border-radius: 7px;
-  color: #d8ecff;
-  font-size: 11px;
-  padding: 6px 6px;
-  box-shadow: none;
-}
-
-.ctrl-box {
-  background-color: rgba(6, 15, 30, 0.85);
-  border: 1px solid #00d8ff;
-  border-radius: 10px;
-  padding: 6px 8px;
-  font-family: "JetBrainsMono Nerd Font", monospace;
-}
-
-.ctrl-group {
-  background-color: #091930;
-  border: 1px solid rgba(0, 216, 255, 0.30);
-  border-radius: 7px;
-  padding: 3px 5px;
-}
-
-.adj-btn,
-.adj-btn:hover,
-.adj-btn:active,
-.adj-btn:focus {
-  background-color: #0d2342;
-  border: 1px solid rgba(0, 216, 255, 0.35);
-  border-radius: 5px;
-  color: #00d8ff;
-  font-size: 13px;
-  font-weight: bold;
-  min-width: 20px;
-  padding: 1px 4px;
-  box-shadow: none;
-}
-
-.mute-btn,
-.mute-btn:hover,
-.mute-btn:active,
-.mute-btn:focus {
-  background-color: transparent;
-  border: none;
-  padding: 2px 3px;
-  box-shadow: none;
-}
-
-.ctrl-val {
-  color: #e6f1ff;
-  font-size: 11px;
-  font-weight: bold;
-  padding: 2px 3px;
-  transition: color 120ms ease-in-out;
+  padding: 8px 10px;
 }
