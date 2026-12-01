@@ -179,21 +179,32 @@ hl.config({
     },
 })
 
-local ovToggle = hl.plugin.scrolloverview.overview("toggle")
+local ovToggle     = hl.plugin.scrolloverview.overview("toggle")
+local overviewOpen = false
 
 local function openOverview()
-    hl.exec_cmd("eww close sys_dashboard sys_player")
+    if overviewOpen then return end
+    overviewOpen = true
+
     hl.dispatch(ovToggle)
     hl.dispatch(hl.dsp.submap("scrolloverview"))
 end
 
 local function closeOverview()
+    if not overviewOpen then return end
+    overviewOpen = false
+
     hl.dispatch(hl.dsp.submap("reset"))
     hl.dispatch(ovToggle)
-    hl.exec_cmd("eww open-many sys_dashboard sys_player")
 end
 
-rawBind("SUPER + Tab", openOverview)
+rawBind("SUPER + Tab", function()
+    if overviewOpen then
+        closeOverview()
+    else
+        openOverview()
+    end
+end)
 
 hl.define_submap("scrolloverview", function()
     rawBind("h", hl.plugin.scrolloverview.navigate("left"))
