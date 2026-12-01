@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-VOLUME="20%"
+VOLUME="40%"
 
 set_volume() {
     sleep 1

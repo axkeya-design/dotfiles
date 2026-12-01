@@ -52,7 +52,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("blueman-applet")
     hl.exec_cmd("awww-daemon & sleep 0.5 && ~/.config/hypr/scripts/wallpapers.sh loop &")
     hl.exec_cmd("waybar")
-    hl.exec_cmd("eww daemon && sleep 1 && eww open-many sys_dashboard sys_player")
+    hl.exec_cmd("eww daemon && eww open sys_dashboard && eww open sys_player")
     hl.exec_cmd("~/.config/hypr/scripts/bt-vol-guard.sh")
 
     hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'")
@@ -179,49 +179,21 @@ hl.config({
     },
 })
 
-local ovToggle  = hl.plugin.scrolloverview.overview("toggle")
-local ovSelect  = hl.plugin.scrolloverview.overview("select")
-local winSelect = hl.plugin.scrolloverview.window("select")
+local ovToggle = hl.plugin.scrolloverview.overview("toggle")
 
-local function run(action)
-    pcall(hl.dispatch, action)
-end
-
--- eww hide
-local overviewOpen = false
-
-local function ewwHide()
+local function openOverview()
     hl.exec_cmd("eww close sys_dashboard sys_player")
+    hl.dispatch(ovToggle)
+    hl.dispatch(hl.dsp.submap("scrolloverview"))
 end
 
-local function ewwShow()
+local function closeOverview()
+    hl.dispatch(hl.dsp.submap("reset"))
+    hl.dispatch(ovToggle)
     hl.exec_cmd("eww open-many sys_dashboard sys_player")
 end
 
-local function closeOverview(selectItem)
-    if not overviewOpen then return end
-    overviewOpen = false
-
-    if selectItem then
-        run(winSelect)
-        run(ovSelect)
-    end
-
-    run(ovToggle)
-    ewwShow()
-end
-
-local function overviewToggle()
-    if overviewOpen then
-        closeOverview(false)
-    else
-        overviewOpen = true
-        ewwHide()
-        run(ovToggle)
-    end
-end
-
-rawBind("SUPER + Tab", overviewToggle)
+rawBind("SUPER + Tab", openOverview)
 
 hl.define_submap("scrolloverview", function()
     rawBind("h", hl.plugin.scrolloverview.navigate("left"))
@@ -229,17 +201,9 @@ hl.define_submap("scrolloverview", function()
     rawBind("k", hl.plugin.scrolloverview.navigate("up"))
     rawBind("j", hl.plugin.scrolloverview.navigate("down"))
 
-    rawBind("return", function()
-        closeOverview(true)
-    end)
-
-    rawBind("escape", function()
-        closeOverview(false)
-    end)
-
-    rawBind("SUPER + Tab", function()
-        closeOverview(false)
-    end)
+    rawBind("return",      closeOverview)
+    rawBind("escape",      closeOverview)
+    rawBind("SUPER + Tab", closeOverview)
 end)
 
 -- hyprgrass
