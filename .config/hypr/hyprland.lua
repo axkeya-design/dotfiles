@@ -179,7 +179,38 @@ hl.config({
     },
 })
 
-rawBind("SUPER + Tab", hl.plugin.scrolloverview.overview("toggle"))
+local ovToggle = hl.plugin.scrolloverview.overview("toggle")
+local ovSelect = hl.plugin.scrolloverview.overview("select")
+local winSelect = hl.plugin.scrolloverview.window("select")
+
+local function run(action)
+    pcall(hl.dispatch, action)
+end
+
+-- eww hide
+local overviewOpen = false
+
+local function ewwHide()
+    hl.exec_cmd("eww close sys_dashboard sys_player")
+end
+
+local function ewwShow()
+    hl.exec_cmd("eww open-many sys_dashboard sys_player")
+end
+
+local function overviewToggle()
+    if overviewOpen then
+        overviewOpen = false
+        run(ovToggle)
+        ewwShow()
+    else
+        overviewOpen = true
+        ewwHide()
+        run(ovToggle)
+    end
+end
+
+rawBind("SUPER + Tab", overviewToggle)
 
 hl.define_submap("scrolloverview", function()
     rawBind("h", hl.plugin.scrolloverview.navigate("left"))
@@ -188,13 +219,13 @@ hl.define_submap("scrolloverview", function()
     rawBind("j", hl.plugin.scrolloverview.navigate("down"))
 
     rawBind("return", function()
-        hl.plugin.scrolloverview.overview("select")
-        hl.plugin.scrolloverview.window("select")
-        hl.plugin.scrolloverview.overview("off")
+        run(ovSelect)
+        run(winSelect)
+        overviewToggle()
     end)
 
-    rawBind("escape",      hl.plugin.scrolloverview.overview("off"))
-    rawBind("SUPER + Tab", hl.plugin.scrolloverview.overview("off"))
+    rawBind("escape",      overviewToggle)
+    rawBind("SUPER + Tab", overviewToggle)
 end)
 
 -- hyprgrass
