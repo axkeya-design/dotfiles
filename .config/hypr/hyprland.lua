@@ -186,6 +186,7 @@ local function openOverview()
     if overviewOpen then return end
     overviewOpen = true
 
+    hl.dispatch(hl.dsp.exec_cmd("eww close-all"))
     hl.dispatch(ovToggle)
     hl.dispatch(hl.dsp.submap("scrolloverview"))
 end
@@ -196,6 +197,7 @@ local function closeOverview()
 
     hl.dispatch(hl.dsp.submap("reset"))
     hl.dispatch(ovToggle)
+    hl.dispatch(hl.dsp.exec_cmd("eww open sys_dashboard && eww open sys_player"))
 end
 
 rawBind("SUPER + Tab", function()
