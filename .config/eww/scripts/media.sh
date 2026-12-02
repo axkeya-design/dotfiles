@@ -1,40 +1,46 @@
 #!/usr/bin/env bash
-set -euo pipefail
-
-trap 'kill 0' EXIT
 
 emit() {
-  LC_ALL=C pactl list sink-inputs | awk '
-    function esc(s) { gsub(/[\\"]/, "", s); return s }
-    function val(s) { match(s, /"/); s = substr(s, RSTART + 1); sub(/"$/, "", s); return s }
-    /^Sink Input #/ { n++ }
-    /Corked:/ { pl[n] = ($2 == "no") }
-    /media.name = / { nm[n] = val($0) }
-    /application.name = / { ap[n] = val($0) }
-    /application.process.binary = / { bi[n] = tolower(val($0)) }
-    END {
-      if (n == 0) { print "{\"title\":\"No media\",\"playing\":false}"; exit }
-      k = 1
-      for (i = 1; i <= n; i++) if (pl[i]) { k = i; break }
-      t = nm[k]; lt = tolower(t)
-      if (t == "" || lt ~ /^(playback|audio stream|audiostream|playback stream|playing audio|stream|output|audio)$/ || lt == tolower(ap[k])) {
-        cmd = "hyprctl clients 2>/dev/null"
-        while ((cmd | getline line) > 0) {
-          if (line ~ /^[ \t]*class:/) { c = tolower(line); sub(/^[ \t]*class: */, "", c) }
-          else if (line ~ /^[ \t]*title:/) {
-            w = line; sub(/^[ \t]*title: */, "", w)
-            if (c != "" && w != "" && (index(c, bi[k]) || index(bi[k], c))) { t = w; break }
-          }
-        }
-        close(cmd)
-        if (t == nm[k] || t == "") t = (ap[k] != "" ? ap[k] : "Unknown")
-      }
-      printf "{\"title\":\"%s\",\"playing\":%s}\n", esc(t), (pl[k] ? "true" : "false")
-    }'
+  local status title artist out
+
+  status=$(playerctl status 2>/dev/null)
+
+  if [ -z "$status" ] || [ "$status" = "Stopped" ]; then
+    printf '{"title":"No media","playing":false}\n'
+    return
+  fi
+
+  title=$(playerctl metadata xesam:title 2>/dev/null)
+  artist=$(playerctl metadata xesam:artist 2>/dev/null)
+
+  if [ -z "$title" ]; then
+    local url
+    url=$(playerctl metadata xesam:url 2>/dev/null)
+    if [ -n "$url" ]; then
+      title=$(basename "$url")
+      title="${title%.*}"
+      title=$(printf '%b' "${title//%/\\x}")
+    fi
+  fi
+
+  if [ -n "$artist" ] && [ -n "$title" ]; then
+    out="$artist - $title"
+  elif [ -n "$title" ]; then
+    out="$title"
+  else
+    out="Unknown track"
+  fi
+
+  out=$(printf '%s' "$out" | tr -d '\n\r' | sed 's/\\/\\\\/g; s/"/\\"/g')
+
+  if [ "$status" = "Playing" ]; then
+    printf '{"title":"%s","playing":true}\n' "$out"
+  else
+    printf '{"title":"%s","playing":false}\n' "$out"
+  fi
 }
 
-emit
-( while sleep 2; do emit; done ) &
-pactl subscribe | while read -r l; do
-  case "$l" in *sink-input*) emit ;; esac
+while true; do
+  emit
+  sleep 1
 done
