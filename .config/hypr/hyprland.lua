@@ -53,7 +53,6 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("awww-daemon & sleep 0.5 && ~/.config/hypr/scripts/wallpapers.sh loop &")
     hl.exec_cmd("waybar")
     hl.exec_cmd("eww daemon && eww open sys_dashboard && eww open sys_player")
-    hl.exec_cmd("~/.config/hypr/scripts/bt-vol-guard.sh")
 
     hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'")
     hl.exec_cmd("gsettings set org.gnome.desktop.interface gtk-theme 'catppuccin-mocha-blue-standard+default'")
