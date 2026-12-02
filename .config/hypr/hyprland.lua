@@ -392,7 +392,7 @@ hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen())
 hl.bind(mainMod .. " + Y", hl.dsp.window.pseudo())
 hl.bind("ALT + Tab",       hl.dsp.window.cycle_next())
 
--- Toggle floating (centered, 980x500)
+-- Toggle floating
 hl.bind(mainMod .. " + G", function()
     local win = hl.get_active_window()
     if not win then return end
@@ -402,7 +402,7 @@ hl.bind(mainMod .. " + G", function()
     hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
 
     if not wasFloating then
-        hl.dispatch(hl.dsp.window.resize({ x = 980, y = 500 }))
+        hl.dispatch(hl.dsp.window.resize({ x = 980, y = 480 }))
         hl.dispatch(hl.dsp.window.center())
     end
 end)
