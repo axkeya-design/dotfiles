@@ -1,31 +1,29 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-bt_state=$(bluetoothctl show | grep "Powered:" | awk '{print $2}')
+bt_state=$(bluetoothctl show | grep -oP 'Powered:\s*\K\w+')
 if [ "$bt_state" = "no" ]; then
-	bluetoothctl power on
-	sleep 1
+    bluetoothctl power on >/dev/null
+    sleep 1
 fi
 
-devices=$(bluetoothctl devices | awk '{mac=$2; $1=""; $2=""; print $0 " -> " mac}' | sed 's/^[ \t]*//')
+devices=$(bluetoothctl devices | awk '{
+    mac = $2
+    $1 = ""
+    $2 = ""
+    sub(/^[[:space:]]+/, "")
+    print $0 " -> " mac
+}')
 
-if [ -z "$devices" ]; then
-	exit 1
-fi
+[ -z "$devices" ] && exit 1
 
-chosen_line=$(echo "$devices" | rofi -dmenu -i -p "Bluetooth:")
-
+chosen_line=$(printf '%s\n' "$devices" | rofi -dmenu -i -p "Bluetooth:")
 [ -z "$chosen_line" ] && exit 0
 
-mac=$(echo "$chosen_line" | awk -F' -> ' '{print $2}' | xargs)
+mac=$(printf '%s\n' "$chosen_line" | awk '{print $NF}')
+[ -z "$mac" ] && exit 1
 
-if [ -z "$mac" ]; then
-	exit 1
-fi
-
-is_connected=$(bluetoothctl info "$mac" | grep "Connected:" | awk '{print $2}')
-
-if [ "$is_connected" = "yes" ]; then
-	bluetoothctl disconnect "$mac"
+if bluetoothctl info "$mac" | grep -q "Connected: yes"; then
+    bluetoothctl disconnect "$mac"
 else
-	bluetoothctl connect "$mac"
+    bluetoothctl connect "$mac"
 fi
