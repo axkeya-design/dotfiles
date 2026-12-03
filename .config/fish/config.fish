@@ -1,35 +1,55 @@
 if status is-interactive
     set -g fish_greeting ""
 
-    alias nv="nvim"
-    alias v="vim"
-    alias yz="yazi"
+	abbr -a nv nvim
+	abbr -a v vim
+	abbr -a yz yazi
 
-    alias mpv-term="mpv -vo=tct --really-quiet"
-    alias mpv-play="mpv --no-video --really-quiet"
+	abbr -a mpv-term 'mpv -vo=tct --really-quiet'
+	abbr -a mpv-play 'mpv --no-video --really-quiet'
 
-    alias yt-dlp-video="yt-dlp -f 'bv+ba/ba' --no-playlist --merge-output-format mp4"
-    alias yt-dlp-video-playlist='yt-dlp -P . -f "bv+ba/b" --merge-output-format mp4'
-    alias yt-dlp-audio="yt-dlp -x --audio-format mp3 --audio-quality 0 --embed-thumbnail --no-playlist"
-    alias yt-dlp-audio-playlist="yt-dlp -x --audio-format mp3 --audio-quality 0 --embed-thumbnail"
-    alias yt-sub='yt-dlp --skip-download --write-subs --write-auto-subs --sub-format srt --sub-lang "ru,en"'
+	abbr -a yt-dlp-video "yt-dlp -f 'bv+ba/ba' --no-playlist --merge-output-format mp4"
+	abbr -a yt-dlp-video-playlist 'yt-dlp -P . -f "bv+ba/b" --merge-output-format mp4'
+	abbr -a yt-dlp-audio 'yt-dlp -x --audio-format mp3 --audio-quality 0 --embed-thumbnail --no-playlist'
+	abbr -a yt-dlp-audio-playlist 'yt-dlp -x --audio-format mp3 --audio-quality 0 --embed-thumbnail'
+	abbr -a yt-sub 'yt-dlp --skip-download --write-subs --write-auto-subs --sub-format srt --sub-lang "ru,en"'
 
-    alias icat="kitty +kitten icat"
-    alias csakura="csakura -c sky"
-    alias cbonsai="cbonsai -li -k 4,3,12,11"
-    alias pokego="pokego -r 1-8"
-    alias matrix="neo-matrix -D -c blue -S 10"
-    alias cmatrix="cmatrix -C blue"
-    alias clock="tty-clock -c -C 4 -b"
-    alias lavat="lavat -c blue"
+	abbr -a icat 'kitty +kitten icat'
+	abbr -a csakura 'csakura -c sky'
+	abbr -a cbonsai 'cbonsai -li -k 4,3,12,11'
+	abbr -a pokego 'pokego -r 1-8'
+	abbr -a matrix 'neo-matrix -D -c blue -S 10'
+	abbr -a cmatrix 'cmatrix -C blue'
+	abbr -a clock 'tty-clock -c -C 4 -b'
+	abbr -a lavat 'lavat -c blue'
 
-	alias clamscan-full='sudo mkdir -p /tmp/quarantine && 
-	sudo clamscan -r -i --exclude-dir="^/sys" --exclude-dir="^/proc" --exclude-dir="^/dev" --move=/tmp/quarantine /'
-	alias clamscan-full-home='sudo mkdir -p /tmp/quarantine; and sudo clamscan -r -i --move=/tmp/quarantine ~'
+	abbr -a pxtor 'proxychains -f ~/.config/proxychains/tor.conf'
+	abbr -a pxzap 'proxychains -f ~/.config/proxychains/zap.conf'
+	abbr -a pxburp 'proxychains -f ~/.config/proxychains/burp.conf'abbr -a nv nvim
+	abbr -a v vim
+	abbr -a yz yazi
 
-	alias pxtor="proxychains -f ~/.config/proxychains/tor.conf"
-	alias pxzap="proxychains -f ~/.config/proxychains/zap.conf"
-	alias pxburp="proxychains -f ~/.config/proxychains/burp.conf"
+	abbr -a mpv-term 'mpv -vo=tct --really-quiet'
+	abbr -a mpv-play 'mpv --no-video --really-quiet'
+
+	abbr -a yt-dlp-video "yt-dlp -f 'bv+ba/ba' --no-playlist --merge-output-format mp4"
+	abbr -a yt-dlp-video-playlist 'yt-dlp -P . -f "bv+ba/b" --merge-output-format mp4'
+	abbr -a yt-dlp-audio 'yt-dlp -x --audio-format mp3 --audio-quality 0 --embed-thumbnail --no-playlist'
+	abbr -a yt-dlp-audio-playlist 'yt-dlp -x --audio-format mp3 --audio-quality 0 --embed-thumbnail'
+	abbr -a yt-sub 'yt-dlp --skip-download --write-subs --write-auto-subs --sub-format srt --sub-lang "ru,en"'
+
+	abbr -a icat 'kitty +kitten icat'
+	abbr -a csakura 'csakura -c sky'
+	abbr -a cbonsai 'cbonsai -li -k 4,3,12,11'
+	abbr -a pokego 'pokego -r 1-8'
+	abbr -a matrix 'neo-matrix -D -c blue -S 10'
+	abbr -a cmatrix 'cmatrix -C blue'
+	abbr -a clock 'tty-clock -c -C 4 -b'
+	abbr -a lavat 'lavat -c blue'
+
+	abbr -a pxtor 'proxychains -f ~/.config/proxychains/tor.conf'
+	abbr -a pxzap 'proxychains -f ~/.config/proxychains/zap.conf'
+	abbr -a pxburp 'proxychains -f ~/.config/proxychains/burp.conf'
 
 	if test -f "$HOME/.config/fish/pokego_autostart"
         pokego
@@ -37,5 +57,4 @@ if status is-interactive
 
     set -gx EDITOR nvim
     set -gx VISUAL nvim
-	set -gx TERM xterm-kitty
 end
