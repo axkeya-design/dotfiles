@@ -52,7 +52,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("blueman-applet")
     hl.exec_cmd("awww-daemon & sleep 0.5 && ~/.config/hypr/scripts/wallpapers.sh loop &")
     hl.exec_cmd("waybar")
-    hl.exec_cmd("pkill -x eww; eww daemon && sleep 0.3 && eww open-many sys_dashboard sys_player")
+	hl.exec_cmd("pkill -x eww; eww daemon && sleep 0.3 && eww open-many sys_dashboard sys_player sys_webapps")
 
     hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'")
     hl.exec_cmd("gsettings set org.gnome.desktop.interface gtk-theme 'catppuccin-mocha-blue-standard+default'")
@@ -185,7 +185,7 @@ local function openOverview()
     if overviewOpen then return end
     overviewOpen = true
 
-    hl.dispatch(hl.dsp.exec_cmd("eww close sys_dashboard sys_player"))
+	hl.dispatch(hl.dsp.exec_cmd("eww close sys_dashboard sys_player sys_webapps"))
     hl.dispatch(ovToggle)
     hl.dispatch(hl.dsp.submap("scrolloverview"))
 end
@@ -196,7 +196,7 @@ local function closeOverview()
 
     hl.dispatch(hl.dsp.submap("reset"))
     hl.dispatch(ovToggle)
-    hl.dispatch(hl.dsp.exec_cmd("eww open-many sys_dashboard sys_player"))
+	hl.dispatch(hl.dsp.exec_cmd("eww open-many sys_dashboard sys_player sys_webapps"))
 end
 
 rawBind("SUPER + Tab", function()

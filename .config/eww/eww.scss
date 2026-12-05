@@ -125,3 +125,31 @@ scale trough {
   font-size: 10px;
   font-weight: bold;
 }
+
+.webapps-root {
+  padding: 9px 11px;
+}
+
+.webapp-btn {
+  background-color: $bg-card;
+  border: 1px solid rgba(31, 200, 245, 0.45);
+  border-radius: 10px;
+  padding: 5px 4px;
+  color: $blue-text;
+  transition: all 140ms ease;
+}
+
+.webapp-btn:hover {
+  background-color: rgba(31, 200, 245, 0.16);
+  border-color: $border-cyan;
+  color: $cyan;
+}
+
+.webapp-icon {
+  font-size: 14px;
+}
+
+.webapp-label {
+  font-size: 10px;
+  font-weight: bold;
+}

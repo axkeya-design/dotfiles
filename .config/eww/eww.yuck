@@ -65,6 +65,24 @@
               :onclick "playerctl next"
               "󰒭"))))
 
+(defwidget webapps_panel []
+  (box :class "dash-root webapps-root" :orientation "h" :space-evenly true :spacing 7
+    (button :class "webapp-btn"
+            :onclick "~/.config/eww/scripts/webapp.sh youtube"
+      (box :orientation "v" :space-evenly false :spacing 3 :halign "center" :valign "center"
+        (label :class "webapp-icon" :text "󰗃")
+        (label :class "webapp-label" :text "YouTube")))
+    (button :class "webapp-btn"
+            :onclick "~/.config/eww/scripts/webapp.sh github"
+      (box :orientation "v" :space-evenly false :spacing 3 :halign "center" :valign "center"
+        (label :class "webapp-icon" :text "󰊤")
+        (label :class "webapp-label" :text "GitHub")))
+    (button :class "webapp-btn"
+            :onclick "~/.config/eww/scripts/webapp.sh reddit"
+      (box :orientation "v" :space-evenly false :spacing 3 :halign "center" :valign "center"
+        (label :class "webapp-icon" :text "󰑍")
+        (label :class "webapp-label" :text "Reddit")))))
+
 (defwindow sys_dashboard
   :monitor 0
   :geometry (geometry :x "15px"
@@ -78,11 +96,23 @@
 
 (defwindow sys_player
   :monitor 0
-  :geometry (geometry :x "320px"
-                      :y "20px"
+  :geometry (geometry :x "325px"
+                      :y "25px"
                       :width "245px"
                       :anchor "top right")
   :stacking "bottom"
   :exclusive false
   :focusable false
   (player_panel))
+
+(defwindow sys_webapps
+  :monitor 0
+  :geometry (geometry :x "325px"
+                      :y "120px"
+                      :width "242px"
+                      :height "82px"
+                      :anchor "top right")
+  :stacking "bottom"
+  :exclusive false
+  :focusable false
+  (webapps_panel))
