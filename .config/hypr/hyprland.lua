@@ -45,14 +45,16 @@ hl.config({
 --------------------------------------------------------------------------------
 
 hl.on("hyprland.start", function()
+    hl.exec_cmd("awww-daemon")
+    hl.exec_cmd("until awww query >/dev/null 2>&1; do sleep 0.05; done; ~/.config/hypr/scripts/wallpapers.sh loop")
     hl.exec_cmd("hyprpm reload")
+
     hl.exec_cmd("cbatticon")
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
     hl.exec_cmd("nm-applet")
     hl.exec_cmd("blueman-applet")
-    hl.exec_cmd("awww-daemon & sleep 0.5 && ~/.config/hypr/scripts/wallpapers.sh loop &")
     hl.exec_cmd("waybar")
-	hl.exec_cmd("pkill -x eww; eww daemon && sleep 0.3 && eww open-many sys_dashboard sys_player sys_webapps")
+    hl.exec_cmd("pkill -x eww; eww daemon && sleep 0.3 && eww open-many sys_dashboard sys_player sys_webapps")
 
     hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'")
     hl.exec_cmd("gsettings set org.gnome.desktop.interface gtk-theme 'catppuccin-mocha-blue-standard+default'")

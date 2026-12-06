@@ -18,8 +18,8 @@ if status is-interactive
 	abbr -a csakura 'csakura -c sky'
 	abbr -a cbonsai 'cbonsai -li -k 4,3,12,11'
 	abbr -a pokego 'pokego -r 1-8'
-	abbr -a matrix 'neo-matrix -D -c blue -S 10'
-	abbr -a cmatrix 'cmatrix -C blue'
+	abbr -a matrix 'neo-matrix -D -c cyan -S 10'
+	abbr -a cmatrix 'cmatrix -C cyan'
 	abbr -a clock 'tty-clock -c -C 4 -b'
 	abbr -a lavat 'lavat -c blue'
 
