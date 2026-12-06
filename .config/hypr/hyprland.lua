@@ -92,8 +92,8 @@ hl.config({
         layout           = "scrolling",
 
         col = {
-            active_border   = { colors = { "rgba(33ccffee)", "rgba(00ff99ee)" }, angle = 45 },
-            inactive_border = "rgba(595959aa)",
+			active_border   = "rgba(00f0ffff)",
+            inactive_border = "rgba(1a73e8aa)",
         },
     },
 
