@@ -221,6 +221,7 @@ hl.define_submap("scrolloverview", function()
 end)
 
 -- hyprgrass
+
 if hl.plugin and hl.plugin.hyprgrass then
     hl.config({
         plugin = {
@@ -279,6 +280,47 @@ if hl.plugin and hl.plugin.hyprgrass then
 
 	touchBind({ kind = "swipe", fingers = 2, direction = "left" },  hl.dsp.focus({ direction = "right" }))
 	touchBind({ kind = "swipe", fingers = 2, direction = "right" }, hl.dsp.focus({ direction = "left" }))
+end
+
+-- macos-zoom
+
+hl.config({
+    cursor = {
+        zoom_detached_camera = false,
+        zoom_rigid           = false,
+    },
+    plugin = {
+        macos_zoom = {
+            raw_scroll           = true,
+            modifier             = "CTRL",
+            sensitivity          = 0.01,
+            consume_scroll       = true,
+            step                 = 1.20,
+            min_factor           = 1.0,
+            max_factor           = 40.0,
+            snap_threshold       = 1.05,
+            toggle_factor        = 2.0,
+            independent_displays = true,
+        },
+    },
+})
+
+if hl.plugin and hl.plugin.macos_zoom ~= nil then
+    hl.bind("CTRL + mouse_up", function()
+        return hl.plugin.macos_zoom.adjust("in")
+    end)
+
+    hl.bind("CTRL + mouse_down", function()
+        return hl.plugin.macos_zoom.adjust("out")
+    end)
+
+    hl.bind("CTRL + ALT + Z", function()
+        return hl.plugin.macos_zoom.adjust("toggle")
+    end)
+
+    hl.bind("CTRL + ALT + 0", function()
+        return hl.plugin.macos_zoom.adjust("reset")
+    end)
 end
 
 --------------------------------------------------------------------------------

@@ -12,16 +12,32 @@ function rdp
         switch $arg
             case -h --host
                 set i (math $i + 1)
-                test $i -le (count $argv); and set host $argv[$i]
+                if test $i -gt (count $argv)
+                    echo "Error: $arg requires a value" >&2
+                    return 1
+                end
+                set host $argv[$i]
             case -u --user
                 set i (math $i + 1)
-                test $i -le (count $argv); and set user $argv[$i]
+                if test $i -gt (count $argv)
+                    echo "Error: $arg requires a value" >&2
+                    return 1
+                end
+                set user $argv[$i]
             case -p --pass
                 set i (math $i + 1)
-                test $i -le (count $argv); and set pass $argv[$i]
+                if test $i -gt (count $argv)
+                    echo "Error: $arg requires a value" >&2
+                    return 1
+                end
+                set pass $argv[$i]
             case -d --drive
                 set i (math $i + 1)
-                test $i -le (count $argv); and set drive_path $argv[$i]
+                if test $i -gt (count $argv)
+                    echo "Error: $arg requires a value" >&2
+                    return 1
+                end
+                set drive_path $argv[$i]
             case '-*' '/*'
                 set -a extra_args $arg
             case '*'
@@ -40,23 +56,16 @@ function rdp
         set i (math $i + 1)
     end
 
+    if test -z "$host"
+        echo "Error: host is required" >&2
+        return 1
+    end
+
     set -l cmd_args
-
-    if test -n "$host"
-        set -a cmd_args "/v:$host"
-    end
-
-    if test -n "$user"
-        set -a cmd_args "/u:$user"
-    end
-
-    if test -n "$pass"
-        set -a cmd_args "/p:$pass"
-    end
-
-    if test -n "$drive_path"
-        set -a cmd_args "/drive:share,$drive_path"
-    end
+    set -a cmd_args "/v:$host"
+    test -n "$user"; and set -a cmd_args "/u:$user"
+    test -n "$pass"; and set -a cmd_args "/p:$pass"
+    test -n "$drive_path"; and set -a cmd_args "/drive:share,$drive_path"
 
     sdl-freerdp3 \
         $cmd_args \
