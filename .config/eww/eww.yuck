@@ -109,7 +109,7 @@
   :monitor 0
   :geometry (geometry :x "325px"
                       :y "120px"
-                      :width "242px"
+                      :width "245px"
                       :height "82px"
                       :anchor "top right")
   :stacking "bottom"
