@@ -284,28 +284,33 @@ end
 
 -- macos-zoom
 
+-- macos-zoom
+
 hl.config({
     cursor = {
         zoom_detached_camera = false,
         zoom_rigid           = false,
     },
-    plugin = {
-        macos_zoom = {
-            raw_scroll           = true,
-            modifier             = "CTRL",
-            sensitivity          = 0.01,
-            consume_scroll       = true,
-            step                 = 1.20,
-            min_factor           = 1.0,
-            max_factor           = 40.0,
-            snap_threshold       = 1.05,
-            toggle_factor        = 2.0,
-            independent_displays = true,
-        },
-    },
 })
 
 if hl.plugin and hl.plugin.macos_zoom ~= nil then
+    hl.config({
+        plugin = {
+            macos_zoom = {
+                raw_scroll           = true,
+                modifier             = "CTRL",
+                sensitivity          = 0.01,
+                consume_scroll       = true,
+                step                 = 1.20,
+                min_factor           = 1.0,
+                max_factor           = 40.0,
+                snap_threshold       = 1.05,
+                toggle_factor        = 2.0,
+                independent_displays = true,
+            },
+        },
+    })
+
     hl.bind("CTRL + mouse_up", function()
         return hl.plugin.macos_zoom.adjust("in")
     end)
