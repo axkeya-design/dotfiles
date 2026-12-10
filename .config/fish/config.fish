@@ -5,6 +5,8 @@ if status is-interactive
 	abbr -a v vim
 	abbr -a yz yazi
 
+	abbr -a ssh "kitty +kitten ssh"
+
 	abbr -a mpv-term 'mpv -vo=tct --really-quiet'
 	abbr -a mpv-play 'mpv --no-video --really-quiet'
 
