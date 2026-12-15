@@ -26,7 +26,7 @@ if status is-interactive
 	abbr -a lavat 'lavat -c cyan'
 
 	if test -f "$HOME/.config/fish/pokego_autostart"
-        pokego
+        pokego -r 1-8
     end
 
     set -gx EDITOR nvim
