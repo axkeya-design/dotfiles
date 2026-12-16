@@ -622,31 +622,49 @@ hl.window_rule({
     workspace = 2,
 })
 
--- 3: Notes / Writeups
+-- 3: Chat, Notes & Recording
+hl.window_rule({
+    name      = "telegram-workspace",
+    match     = { class = "^(org.telegram.desktop)$" },
+    workspace = 3,
+})
+
 hl.window_rule({
     name      = "obsidian-workspace",
     match     = { class = "md.obsidian.Obsidian" },
     workspace = 3,
 })
 
--- 4: Pentest - Web Proxy
+hl.window_rule({
+    name      = "obs-workspace",
+    match     = { class = "com.obsproject.Studio" },
+    workspace = 3,
+})
+
+-- 4: Pentest - Web Proxies (ZAP & Burp)
 hl.window_rule({
     name      = "zap-workspace",
     match     = { class = "(?i).*zap.*" },
     workspace = 4,
 })
 
--- 5: Pentest - Traffic Analysis
 hl.window_rule({
-    name      = "wireshark-workspace",
-    match     = { class = "(?i).*wireshark.*" },
+    name      = "burp-workspace",
+    match     = { class = "(?i).*burp.*" },
+    workspace = 4,
+})
+
+-- 5: Virtualization
+hl.window_rule({
+    name      = "virtualbox-workspace",
+    match     = { class = "(?i).*virtualbox.*" },
     workspace = 5,
 })
 
--- 6: Chat
+-- 6: Music
 hl.window_rule({
-    name      = "telegram-workspace",
-    match     = { class = "^(org.telegram.desktop)$" },
+    name      = "qmmp-workspace",
+    match     = { class = "qmmp" },
     workspace = 6,
 })
 
@@ -657,17 +675,17 @@ hl.window_rule({
     workspace = 7,
 })
 
--- 8: Recording
+-- 8: Pentest - Traffic Analysis
 hl.window_rule({
-    name      = "obs-workspace",
-    match     = { class = "com.obsproject.Studio" },
+    name      = "wireshark-workspace",
+    match     = { class = "(?i).*wireshark.*" },
     workspace = 8,
 })
 
--- 9: Music
+-- 9: Torrents
 hl.window_rule({
-    name      = "qmmp-workspace",
-    match     = { class = "qmmp" },
+    name      = "deluge-workspace",
+    match     = { class = "(?i).*deluge.*" },
     workspace = 9,
 })
 
