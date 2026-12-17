@@ -675,12 +675,6 @@ hl.window_rule({
     workspace = 7,
 })
 
-hl.window_rule({
-    name      = "minigalaxy-workspace",
-    match     = { class = "(?i)^minigalaxy$" },
-    workspace = 7,
-})
-
 -- 8: Pentest - Traffic Analysis
 hl.window_rule({
     name      = "wireshark-workspace",
