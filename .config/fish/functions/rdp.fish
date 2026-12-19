@@ -1,6 +1,7 @@
 function rdp
     set -l host ""
     set -l user ""
+    set -l domain ""
     set -l pass ""
     set -l drive_path ""
     set -l extra_args
@@ -24,6 +25,13 @@ function rdp
                     return 1
                 end
                 set user $argv[$i]
+            case -D --domain
+                set i (math $i + 1)
+                if test $i -gt (count $argv)
+                    echo "Error: $arg requires a value" >&2
+                    return 1
+                end
+                set domain $argv[$i]
             case -p --pass
                 set i (math $i + 1)
                 if test $i -gt (count $argv)
@@ -48,6 +56,8 @@ function rdp
                         set user $arg
                     case 3
                         set pass $arg
+                    case 4
+                        set domain $arg
                     case '*'
                         set -a extra_args $arg
                 end
@@ -64,6 +74,7 @@ function rdp
     set -l cmd_args
     set -a cmd_args "/v:$host"
     test -n "$user"; and set -a cmd_args "/u:$user"
+    test -n "$domain"; and set -a cmd_args "/d:$domain"
     test -n "$pass"; and set -a cmd_args "/p:$pass"
     test -n "$drive_path"; and set -a cmd_args "/drive:share,$drive_path"
 

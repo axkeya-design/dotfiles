@@ -56,6 +56,8 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("waybar")
     hl.exec_cmd("pkill -x eww; eww daemon && sleep 0.3 && eww open-many sys_dashboard sys_player sys_webapps")
 
+    hl.exec_cmd("hyprsnow")
+
     hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'")
     hl.exec_cmd("gsettings set org.gnome.desktop.interface gtk-theme 'catppuccin-mocha-blue-standard+default'")
 end)
