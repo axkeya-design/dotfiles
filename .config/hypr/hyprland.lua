@@ -286,8 +286,6 @@ end
 
 -- macos-zoom
 
--- macos-zoom
-
 hl.config({
     cursor = {
         zoom_detached_camera = false,
