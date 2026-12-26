@@ -539,6 +539,11 @@ hl.bind(mainMod .. " + SHIFT + R",       hl.dsp.exec_cmd("systemctl reboot"))
 hl.bind(mainMod .. " + SHIFT + X",       hl.dsp.exec_cmd("systemctl poweroff"))
 hl.bind(mainMod .. " + ALT + L",         hl.dsp.exec_cmd("quickshell ipc call lockscreen lock"))
 
+---- Wallpaper and bar -------------------------------------------------------
+
+hl.bind(mainMod .. " + B",         hl.dsp.exec_cmd("~/.config/hypr/scripts/wallpapers.sh"))
+hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd("quickshell ipc call wallmenu toggle"))
+
 ---- Input Reload ------------------------------------------------------------
 
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("~/.config/hypr/scripts/fix-touchpad.sh"))
