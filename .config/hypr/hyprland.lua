@@ -12,7 +12,7 @@ local mainMod       = "SUPER"
 
 local terminal      = "kitty"
 local fileManager   = "pcmanfm"
-local menu          = "rofi -show drun"
+local menu          = "quickshell ipc call launcher toggle"
 
 local layouts       = { "dwindle", "master", "scrolling" }
 local currentLayout = 3
@@ -49,12 +49,12 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("until awww query >/dev/null 2>&1; do sleep 0.05; done; ~/.config/hypr/scripts/wallpapers.sh loop")
     hl.exec_cmd("hyprpm reload")
 
+    hl.exec_cmd("quickshell")
+
     hl.exec_cmd("cbatticon")
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
     hl.exec_cmd("nm-applet")
     hl.exec_cmd("blueman-applet")
-    hl.exec_cmd("waybar")
-    hl.exec_cmd("pkill -x eww; eww daemon && sleep 0.3 && eww open-many sys_dashboard sys_player sys_webapps")
 
     hl.exec_cmd("hyprsnow")
 
@@ -94,7 +94,7 @@ hl.config({
         layout           = "scrolling",
 
         col = {
-			active_border   = "rgba(00f0ffff)",
+            active_border   = "rgba(00f0ffff)",
             inactive_border = "rgba(1a73e8aa)",
         },
     },
@@ -182,34 +182,15 @@ hl.config({
     },
 })
 
-local ovToggle     = hl.plugin.scrolloverview.overview("toggle")
-local overviewOpen = false
-
-local function openOverview()
-    if overviewOpen then return end
-    overviewOpen = true
-
-	hl.dispatch(hl.dsp.exec_cmd("eww close sys_dashboard sys_player sys_webapps"))
-    hl.dispatch(ovToggle)
-    hl.dispatch(hl.dsp.submap("scrolloverview"))
-end
-
-local function closeOverview()
-    if not overviewOpen then return end
-    overviewOpen = false
-
-    hl.dispatch(hl.dsp.submap("reset"))
-    hl.dispatch(ovToggle)
-	hl.dispatch(hl.dsp.exec_cmd("eww open-many sys_dashboard sys_player sys_webapps"))
-end
-
-rawBind("SUPER + Tab", function()
-    if overviewOpen then
-        closeOverview()
-    else
-        openOverview()
+hl.on("keybinds.submap", function(name)
+    if name == "scrolloverview" then
+        hl.exec_cmd("quickshell ipc call widgets hide")
+    elseif name == "" then
+        hl.exec_cmd("quickshell ipc call widgets reveal")
     end
 end)
+
+rawBind("SUPER + Tab", hl.plugin.scrolloverview.overview("toggle"), { submap_universal = true })
 
 hl.define_submap("scrolloverview", function()
     rawBind("h", hl.plugin.scrolloverview.navigate("left"))
@@ -217,9 +198,17 @@ hl.define_submap("scrolloverview", function()
     rawBind("k", hl.plugin.scrolloverview.navigate("up"))
     rawBind("j", hl.plugin.scrolloverview.navigate("down"))
 
-    rawBind("return",      closeOverview)
-    rawBind("escape",      closeOverview)
-    rawBind("SUPER + Tab", closeOverview)
+    rawBind("return", function()
+        hl.plugin.scrolloverview.overview("select")
+        hl.plugin.scrolloverview.overview("off")
+    end)
+    rawBind("escape", hl.plugin.scrolloverview.overview("off"))
+
+    rawBind("mouse:272", function()
+        hl.plugin.scrolloverview.overview("select")
+        hl.plugin.scrolloverview.window("select")
+        hl.plugin.scrolloverview.overview("off")
+    end)
 end)
 
 -- hyprgrass
@@ -273,15 +262,15 @@ if hl.plugin and hl.plugin.hyprgrass then
     touchBind({ kind = "edge", origin = "down", direction = "up" }, hl.dsp.exec_cmd(menu))
 
     touchBind({ kind = "edge", origin = "left", direction = "right" },
-              hl.dsp.exec_cmd("~/.config/rofi/scripts/rofi-bluetooth.sh"))
+              hl.dsp.exec_cmd("quickshell ipc call bluetooth toggle"))
 
     touchBind({ kind = "edge", origin = "right", direction = "left" },
-              hl.dsp.exec_cmd("~/.config/rofi/scripts/rofi-wifi.sh"))
+              hl.dsp.exec_cmd("quickshell ipc call wifi toggle"))
 
     touchBind({ kind = "tap", fingers = 3 }, hl.dsp.exec_cmd(terminal))
 
-	touchBind({ kind = "swipe", fingers = 2, direction = "left" },  hl.dsp.focus({ direction = "right" }))
-	touchBind({ kind = "swipe", fingers = 2, direction = "right" }, hl.dsp.focus({ direction = "left" }))
+    touchBind({ kind = "swipe", fingers = 2, direction = "left" },  hl.dsp.focus({ direction = "right" }))
+    touchBind({ kind = "swipe", fingers = 2, direction = "right" }, hl.dsp.focus({ direction = "left" }))
 end
 
 -- macos-zoom
@@ -327,22 +316,6 @@ if hl.plugin and hl.plugin.macos_zoom ~= nil then
         return hl.plugin.macos_zoom.adjust("reset")
     end)
 end
-
---------------------------------------------------------------------------------
--- LAYERS (rofi)
---------------------------------------------------------------------------------
-
-hl.layer_rule({
-    name      = "rofi-slide-bottom",
-    match     = { namespace = "^rofi$" },
-    animation = "slide bottom",
-})
-
-hl.layer_rule({
-    name       = "rofi-fullscreen-dim-blur",
-    match      = { namespace = "^rofi$" },
-    dim_around = true,
-})
 
 --------------------------------------------------------------------------------
 -- LAYOUTS
@@ -413,7 +386,7 @@ hl.device({
 -- KEYBINDINGS
 --------------------------------------------------------------------------------
 
----- Applications ----------------------------------------------------------
+---- Applications ------------------------------------------------------------
 
 hl.bind(mainMod .. " + Return",         hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd("firefox"))
@@ -422,18 +395,14 @@ hl.bind(mainMod .. " + T",              hl.dsp.exec_cmd(terminal .. " yazi"))
 hl.bind(mainMod .. " + SHIFT + T",      hl.dsp.exec_cmd("cool-retro-term"))
 hl.bind(mainMod .. " + N",              hl.dsp.exec_cmd(terminal .. " -e btop"))
 hl.bind(mainMod .. " + M",              hl.dsp.exec_cmd("qmmp"))
-hl.bind(mainMod .. " + period",         hl.dsp.exec_cmd("rofimoji --selector rofi --clipboarder wl-copy --typer wtype"))
 
----- Rofi ------------------------------------------------------------------
+---- Menu --------------------------------------------------------------------
 
 hl.bind(mainMod .. " + D",         hl.dsp.exec_cmd(menu))
-hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("rofi -show filebrowser -filebrowser-directory ~"))
-hl.bind(mainMod .. " + A",         hl.dsp.exec_cmd("~/.config/rofi/scripts/rofi-move.sh"))
-hl.bind(mainMod .. " + W",         hl.dsp.exec_cmd("~/.config/rofi/scripts/rofi-wifi.sh"))
-hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("~/.config/rofi/scripts/rofi-bluetooth.sh"))
-hl.bind(mainMod .. " + SHIFT + D", hl.dsp.exec_cmd("~/.config/rofi/scripts/theme-selector.sh"))
+hl.bind(mainMod .. " + W",         hl.dsp.exec_cmd("quickshell ipc call wifi toggle"))
+hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("quickshell ipc call bluetooth toggle"))
 
----- Window management -----------------------------------------------------
+---- Window management -------------------------------------------------------
 
 hl.bind(mainMod .. " + Q", hl.dsp.window.close())
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen())
@@ -491,7 +460,7 @@ hl.bind(mainMod .. " + P", hl.dsp.window.resize({ x = resizeStep,  y = 0,       
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
----- Workspaces ------------------------------------------------------------
+---- Workspaces --------------------------------------------------------------
 
 -- mainMod + [0-9] switch, mainMod + SHIFT + [0-9] move window
 for i = 1, 10 do
@@ -509,7 +478,7 @@ hl.bind(mainMod .. " + mouse_up",     hl.dsp.focus({ workspace = "e-1" }))
 hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
 
----- Layouts ---------------------------------------------------------------
+---- Layouts -----------------------------------------------------------------
 
 -- Cycle layout
 hl.bind(mainMod .. " + SHIFT + SPACE", function()
@@ -542,7 +511,7 @@ hl.bind(mainMod .. " + V", function()
     end
 end)
 
----- Media and hardware keys -----------------------------------------------
+---- Media and hardware keys -------------------------------------------------
 
 hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
 hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })
@@ -557,26 +526,20 @@ hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = tr
 hl.bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
 
----- Screenshots -----------------------------------------------------------
+---- Screenshots -------------------------------------------------------------
 
 hl.bind("Print",                   hl.dsp.exec_cmd('grim -g "$(slurp)" - | swappy -f -'))
 hl.bind(mainMod .. " + Print",     hl.dsp.exec_cmd('grim - | swappy -f -'))
 
----- Power and session -----------------------------------------------------
+---- Power and session -------------------------------------------------------
 
-hl.bind(mainMod .. " + Escape",          hl.dsp.exec_cmd("~/.config/rofi/scripts/powermenu.sh"))
+hl.bind(mainMod .. " + Escape",          hl.dsp.exec_cmd("quickshell ipc call powermenu toggle"))
 hl.bind(mainMod .. " + SHIFT + Escape",  hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
 hl.bind(mainMod .. " + SHIFT + R",       hl.dsp.exec_cmd("systemctl reboot"))
 hl.bind(mainMod .. " + SHIFT + X",       hl.dsp.exec_cmd("systemctl poweroff"))
-hl.bind(mainMod .. " + ALT + L",         hl.dsp.exec_cmd("hyprlock"))
+hl.bind(mainMod .. " + ALT + L",         hl.dsp.exec_cmd("quickshell ipc call lockscreen lock"))
 
----- Wallpaper and bar -----------------------------------------------------
-
-hl.bind(mainMod .. " + B",         hl.dsp.exec_cmd("~/.config/hypr/scripts/wallpapers.sh"))
-hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd("~/.config/rofi/scripts/wallmenu.sh"))
-hl.bind(mainMod .. " + SPACE",     hl.dsp.exec_cmd("~/.config/waybar/toggle-style.sh"))
-
----- Input Reload ----------------------------------------------------------
+---- Input Reload ------------------------------------------------------------
 
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("~/.config/hypr/scripts/fix-touchpad.sh"))
 
@@ -584,7 +547,7 @@ hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("~/.config/hypr/scripts/fix-t
 -- WINDOW RULES
 --------------------------------------------------------------------------------
 
----- General ---------------------------------------------------------------
+---- General -----------------------------------------------------------------
 
 hl.window_rule({
     name           = "suppress-maximize-events",
@@ -613,7 +576,7 @@ hl.window_rule({
     size   = { 800, 600 },
 })
 
----- Workspace assignment --------------------------------------------------
+---- Workspace assignment ----------------------------------------------------
 
 -- 2: Browser
 hl.window_rule({
