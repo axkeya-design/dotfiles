@@ -18,7 +18,7 @@ Item {
     readonly property color textMain: "#e6fbff"
 
     readonly property var actions: [
-        { label: "Lock",     icon: "󰌾", danger: false, cmd: ["hyprlock"] },
+        { label: "Lock",     icon: "󰌾", danger: false, cmd: ["qs", "ipc", "call", "lockscreen", "lock"] },
         { label: "Suspend",  icon: "󰒲", danger: false, cmd: ["systemctl", "suspend"] },
         { label: "Reboot",   icon: "󰜉", danger: false, cmd: ["systemctl", "reboot"] },
         { label: "Shutdown", icon: "󰐥", danger: true,  cmd: ["systemctl", "poweroff"] }
