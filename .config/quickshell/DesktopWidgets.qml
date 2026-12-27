@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
+import Quickshell.Services.Mpris
 
 Item {
     id: root
@@ -17,6 +18,7 @@ Item {
     readonly property color textMain: "#e6fbff"
     readonly property color trough: "#f20c1a2e"
 
+    property string sysUserHost: Quickshell.env("USER") || "user"
     property string sysTime: ""
     property int sysCpu: 0
     property int prevIdle: 0
@@ -26,8 +28,45 @@ Item {
     property int sysDisk: 0
     property string sysWifi: "OFFLINE"
     property string sysBt: "NO BT"
-    property string mediaTitle: "No media"
-    property bool mediaPlaying: false
+
+    // ---------- Плеер (MPRIS) ----------
+    // Играющий плеер, иначе тот, которым управляли последним, иначе первый
+    property string lastPlayer: ""
+    readonly property var player: {
+        const list = Mpris.players.values
+        return list.find(p => p.isPlaying)
+            || list.find(p => p.dbusName === root.lastPlayer)
+            || list[0] || null
+    }
+    readonly property bool mediaPlaying: player !== null && player.isPlaying
+    readonly property string mediaTitle: trackName(player)
+
+    // Локальный файл: имя файла. Браузер и потоки: исполнитель и название
+    function trackName(p) {
+        if (!p) return "No media"
+        const url = String((p.metadata && p.metadata["xesam:url"]) || "")
+        if (url.startsWith("file://") || url.startsWith("/")) {
+            let name = url.split("/").pop()
+            if (url.startsWith("file://")) {
+                try { name = decodeURIComponent(name) } catch (e) {}
+            }
+            name = name.replace(/\.(mp3|flac|ogg|opus|m4a|wav|aac|webm|mp4|mkv)$/i, "")
+            if (name.length > 0) return name
+        }
+        const title = p.trackTitle || ""
+        const artist = p.trackArtist || ""
+        if (artist && title) return artist + " - " + title
+        return title || artist || "No media"
+    }
+
+    function control(action) {
+        const p = root.player
+        if (!p) return
+        root.lastPlayer = p.dbusName
+        if (action === "prev") { if (p.canGoPrevious) p.previous() }
+        else if (action === "next") { if (p.canGoNext) p.next() }
+        else if (p.canTogglePlaying) p.togglePlaying()
+    }
 
     IpcHandler {
         target: "widgets"
@@ -36,17 +75,11 @@ Item {
         function toggle(): void { root.widgetsVisible = !root.widgetsVisible }
     }
 
+    // ---------- Системная панель ----------
     PanelWindow {
-        id: sys_dashboard
         visible: root.widgetsVisible
-        anchors {
-            top: true
-            right: true
-        }
-        margins {
-            top: 56
-            right: 18
-        }
+        anchors { top: true; right: true }
+        margins { top: 56; right: 18 }
         implicitWidth: 332
         implicitHeight: 228
         color: "transparent"
@@ -79,26 +112,23 @@ Item {
                 Item {
                     width: parent.width
                     height: 22
-
                     Text {
+                        font.family: "JetBrainsMono Nerd Font"
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "axkeya@archlinux"
+                        text: root.sysUserHost
                         color: root.cyan
-                        font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 13
                         font.bold: true
                     }
-
                     Text {
+                        font.family: "JetBrainsMono Nerd Font"
+                        color: root.blueText
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.sysTime
-                        color: root.blueText
-                        font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 12
                     }
-
                     Rectangle {
                         anchors.left: parent.left
                         anchors.right: parent.right
@@ -111,137 +141,53 @@ Item {
                 Column {
                     width: parent.width
                     spacing: 7
+                    Repeater {
+                        model: 3
+                        delegate: Column {
+                            id: bar
+                            required property int index
+                            readonly property int value: [root.sysCpu, root.sysRam, root.sysDisk][index]
+                            width: parent.width
+                            spacing: 3
 
-                    Column {
-                        width: parent.width
-                        spacing: 3
-                        Item {
-                            width: parent.width
-                            height: 15
-                            Text {
-                                anchors.left: parent.left
-                                text: "CPU"
-                                color: root.textMain
-                                font.family: "JetBrainsMono Nerd Font"
-                                font.pixelSize: 11
-                                font.bold: true
-                            }
-                            Text {
-                                anchors.right: parent.right
-                                text: root.sysCpu + "% · " + root.sysTemp + "°C"
-                                color: root.blueText
-                                font.family: "JetBrainsMono Nerd Font"
-                                font.pixelSize: 11
-                            }
-                        }
-                        Item {
-                            width: parent.width
-                            height: 6
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: 2
-                                color: root.trough
-                                border.color: "#3800e5ff"
-                                border.width: 1
-                            }
-                            Rectangle {
-                                width: parent.width * Math.max(0, Math.min(1, root.sysCpu / 100))
-                                height: parent.height
-                                radius: 2
-                                gradient: Gradient {
-                                    orientation: Gradient.Horizontal
-                                    GradientStop { position: 0.0; color: root.blueMid }
-                                    GradientStop { position: 1.0; color: root.cyan }
+                            Item {
+                                width: parent.width
+                                height: 15
+                                Text {
+                                    font.family: "JetBrainsMono Nerd Font"
+                                    font.pixelSize: 11
+                                    anchors.left: parent.left
+                                    text: ["CPU", "RAM", "DISK /"][bar.index]
+                                    color: root.textMain
+                                    font.bold: true
+                                }
+                                Text {
+                                    font.family: "JetBrainsMono Nerd Font"
+                                    color: root.blueText
+                                    font.pixelSize: 11
+                                    anchors.right: parent.right
+                                    text: bar.value + "%" + (bar.index === 0 ? " · " + root.sysTemp + "°C" : "")
                                 }
                             }
-                        }
-                    }
-
-                    Column {
-                        width: parent.width
-                        spacing: 3
-                        Item {
-                            width: parent.width
-                            height: 15
-                            Text {
-                                anchors.left: parent.left
-                                text: "RAM"
-                                color: root.textMain
-                                font.family: "JetBrainsMono Nerd Font"
-                                font.pixelSize: 11
-                                font.bold: true
-                            }
-                            Text {
-                                anchors.right: parent.right
-                                text: root.sysRam + "%"
-                                color: root.blueText
-                                font.family: "JetBrainsMono Nerd Font"
-                                font.pixelSize: 11
-                            }
-                        }
-                        Item {
-                            width: parent.width
-                            height: 6
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: 2
-                                color: root.trough
-                                border.color: "#3800e5ff"
-                                border.width: 1
-                            }
-                            Rectangle {
-                                width: parent.width * Math.max(0, Math.min(1, root.sysRam / 100))
-                                height: parent.height
-                                radius: 2
-                                gradient: Gradient {
-                                    orientation: Gradient.Horizontal
-                                    GradientStop { position: 0.0; color: "#1f6fd0" }
-                                    GradientStop { position: 1.0; color: root.blueText }
+                            Item {
+                                width: parent.width
+                                height: 6
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 2
+                                    color: root.trough
+                                    border.color: "#3800e5ff"
+                                    border.width: 1
                                 }
-                            }
-                        }
-                    }
-
-                    Column {
-                        width: parent.width
-                        spacing: 3
-                        Item {
-                            width: parent.width
-                            height: 15
-                            Text {
-                                anchors.left: parent.left
-                                text: "DISK /"
-                                color: root.textMain
-                                font.family: "JetBrainsMono Nerd Font"
-                                font.pixelSize: 11
-                                font.bold: true
-                            }
-                            Text {
-                                anchors.right: parent.right
-                                text: root.sysDisk + "%"
-                                color: root.blueText
-                                font.family: "JetBrainsMono Nerd Font"
-                                font.pixelSize: 11
-                            }
-                        }
-                        Item {
-                            width: parent.width
-                            height: 6
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: 2
-                                color: root.trough
-                                border.color: "#3800e5ff"
-                                border.width: 1
-                            }
-                            Rectangle {
-                                width: parent.width * Math.max(0, Math.min(1, root.sysDisk / 100))
-                                height: parent.height
-                                radius: 2
-                                gradient: Gradient {
-                                    orientation: Gradient.Horizontal
-                                    GradientStop { position: 0.0; color: root.blueMid }
-                                    GradientStop { position: 1.0; color: "#5fd4f0" }
+                                Rectangle {
+                                    width: parent.width * Math.max(0, Math.min(1, bar.value / 100))
+                                    height: parent.height
+                                    radius: 2
+                                    gradient: Gradient {
+                                        orientation: Gradient.Horizontal
+                                        GradientStop { position: 0.0; color: bar.index === 1 ? "#1f6fd0" : root.blueMid }
+                                        GradientStop { position: 1.0; color: [root.cyan, root.blueText, "#5fd4f0"][bar.index] }
+                                    }
                                 }
                             }
                         }
@@ -251,46 +197,27 @@ Item {
                 Row {
                     width: parent.width
                     spacing: 10
-
-                    Rectangle {
-                        width: (parent.width - 10) / 2
-                        height: 28
-                        radius: 4
-                        color: root.bgCard
-                        border.color: "#7300e5ff"
-                        border.width: 1
-
-                        Text {
-                            anchors.centerIn: parent
-                            width: parent.width - 12
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            text: "󰖩 " + (root.sysWifi.length > 0 ? root.sysWifi : "OFFLINE")
-                            color: root.blueText
-                            font.family: "JetBrainsMono Nerd Font"
-                            font.pixelSize: 10
-                            font.bold: true
-                        }
-                    }
-
-                    Rectangle {
-                        width: (parent.width - 10) / 2
-                        height: 28
-                        radius: 4
-                        color: root.bgCard
-                        border.color: "#7300e5ff"
-                        border.width: 1
-
-                        Text {
-                            anchors.centerIn: parent
-                            width: parent.width - 12
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            text: "󰂯 " + (root.sysBt.length > 0 ? root.sysBt : "NO BT")
-                            color: root.blueText
-                            font.family: "JetBrainsMono Nerd Font"
-                            font.pixelSize: 10
-                            font.bold: true
+                    Repeater {
+                        model: 2
+                        delegate: Rectangle {
+                            required property int index
+                            width: (parent.width - 10) / 2
+                            height: 28
+                            radius: 4
+                            color: root.bgCard
+                            border.color: "#7300e5ff"
+                            border.width: 1
+                            Text {
+                                font.family: "JetBrainsMono Nerd Font"
+                                color: root.blueText
+                                anchors.centerIn: parent
+                                width: parent.width - 12
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideRight
+                                text: index === 0 ? "󰖩 " + (root.sysWifi || "OFFLINE") : "󰂯 " + (root.sysBt || "NO BT")
+                                font.pixelSize: 10
+                                font.bold: true
+                            }
                         }
                     }
                 }
@@ -298,17 +225,11 @@ Item {
         }
     }
 
+    // ---------- Панель плеера ----------
     PanelWindow {
-        id: sys_player
         visible: root.widgetsVisible
-        anchors {
-            top: true
-            right: true
-        }
-        margins {
-            top: 56
-            right: 364
-        }
+        anchors { top: true; right: true }
+        margins { top: 56; right: 364 }
         implicitWidth: 264
         implicitHeight: 120
         color: "transparent"
@@ -341,19 +262,18 @@ Item {
                 Item {
                     width: parent.width
                     height: 22
-
                     Text {
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.pixelSize: 11
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: root.mediaTitle
                         color: root.textMain
-                        font.family: "JetBrainsMono Nerd Font"
-                        font.pixelSize: 11
                         font.bold: true
                     }
-
                     Rectangle {
                         anchors.left: parent.left
                         anchors.right: parent.right
@@ -368,26 +288,29 @@ Item {
                     spacing: 8
 
                     Repeater {
-                        model: [
-                            { icon: "󰒮", action: "prev", main: false },
-                            { icon: root.mediaPlaying ? "󰏤" : "󰐊", action: "toggle", main: true },
-                            { icon: "󰒭", action: "next", main: false }
-                        ]
+                        // Модель постоянная, поэтому кнопки не пересоздаются
+                        model: ["prev", "toggle", "next"]
 
                         delegate: Rectangle {
-                            required property var modelData
+                            id: btn
+                            required property string modelData
+                            readonly property bool active: modelData === "toggle" && root.mediaPlaying
+
                             width: (parent.width - 16) / 3
                             height: 34
                             radius: 4
-                            color: (modelData.main && root.mediaPlaying) ? "#4d2f8fdc" : (btnArea.containsMouse ? "#2900e5ff" : root.bgCard)
-                            border.color: (btnArea.containsMouse || (modelData.main && root.mediaPlaying)) ? root.borderCyan : "#7300e5ff"
+                            color: active ? "#4d2f8fdc" : (btnArea.containsMouse ? "#2900e5ff" : root.bgCard)
+                            border.color: (btnArea.containsMouse || active) ? root.borderCyan : "#7300e5ff"
                             border.width: 1
 
                             Text {
-                                anchors.centerIn: parent
-                                text: modelData.icon
-                                color: (modelData.main && root.mediaPlaying) ? root.cyan : (btnArea.containsMouse ? root.cyan : root.blueText)
                                 font.family: "JetBrainsMono Nerd Font"
+                                anchors.centerIn: parent
+                                // Играет: значок паузы. Пауза или стоп: значок play
+                                text: btn.modelData === "prev" ? "󰒮"
+                                    : btn.modelData === "next" ? "󰒭"
+                                    : root.mediaPlaying ? "󰏤" : "󰐊"
+                                color: (btn.active || btnArea.containsMouse) ? root.cyan : root.blueText
                                 font.pixelSize: 13
                             }
 
@@ -395,11 +318,7 @@ Item {
                                 id: btnArea
                                 anchors.fill: parent
                                 hoverEnabled: true
-                                onClicked: {
-                                    if (modelData.action === "prev") Quickshell.execDetached(["playerctl", "previous"])
-                                    else if (modelData.action === "toggle") Quickshell.execDetached(["playerctl", "play-pause"])
-                                    else Quickshell.execDetached(["playerctl", "next"])
-                                }
+                                onClicked: root.control(btn.modelData)
                             }
                         }
                     }
@@ -408,17 +327,11 @@ Item {
         }
     }
 
+    // ---------- Веб-приложения ----------
     PanelWindow {
-        id: sys_webapps
         visible: root.widgetsVisible
-        anchors {
-            top: true
-            right: true
-        }
-        margins {
-            top: 190
-            right: 364
-        }
+        anchors { top: true; right: true }
+        margins { top: 190; right: 364 }
         implicitWidth: 264
         implicitHeight: 94
         color: "transparent"
@@ -450,9 +363,9 @@ Item {
 
                 Repeater {
                     model: [
-                        { icon: "󰗃", label: "YouTube", slug: "youtube" },
-                        { icon: "󰊤", label: "GitHub", slug: "github" },
-                        { icon: "󰑍", label: "Reddit", slug: "reddit" }
+                        { icon: "󰗃", label: "YouTube", url: "https://www.youtube.com" },
+                        { icon: "󰊤", label: "GitHub", url: "https://github.com" },
+                        { icon: "󰑍", label: "Reddit", url: "https://www.reddit.com" }
                     ]
 
                     delegate: Rectangle {
@@ -468,23 +381,21 @@ Item {
                             anchors.centerIn: parent
                             width: parent.width - 8
                             spacing: 3
-
                             Text {
+                                font.family: "JetBrainsMono Nerd Font"
                                 width: parent.width
                                 horizontalAlignment: Text.AlignHCenter
                                 text: modelData.icon
                                 color: appArea.containsMouse ? root.cyan : root.blueText
-                                font.family: "JetBrainsMono Nerd Font"
                                 font.pixelSize: 13
                             }
-
                             Text {
+                                font.family: "JetBrainsMono Nerd Font"
                                 width: parent.width
                                 horizontalAlignment: Text.AlignHCenter
                                 elide: Text.ElideRight
                                 text: modelData.label
                                 color: appArea.containsMouse ? root.cyan : root.blueText
-                                font.family: "JetBrainsMono Nerd Font"
                                 font.pixelSize: 10
                                 font.bold: true
                             }
@@ -494,7 +405,7 @@ Item {
                             id: appArea
                             anchors.fill: parent
                             hoverEnabled: true
-                            onClicked: Quickshell.execDetached(["sh", "-c", "~/.config/eww/scripts/webapp.sh " + modelData.slug])
+                            onClicked: Quickshell.execDetached(["xdg-open", modelData.url])
                         }
                     }
                 }
@@ -502,49 +413,37 @@ Item {
         }
     }
 
-    Timer {
-        interval: 10000
+    // ---------- Опрос системы ----------
+    Process {
         running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: { if (!timeProc.running) timeProc.running = true }
+        command: ["sh", "-c", "printf '%s@%s' \"${USER:-$(id -un)}\" \"$(hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || echo linux)\""]
+        stdout: SplitParser { onRead: (v) => { const t = v.trim(); if (t.length > 0) root.sysUserHost = t } }
     }
 
     Timer {
-        interval: 1000
-        running: true
-        repeat: true
-        triggeredOnStart: true
+        interval: 1000; running: true; repeat: true; triggeredOnStart: true
         onTriggered: {
             if (!cpuProc.running) cpuProc.running = true
             if (!ramProc.running) ramProc.running = true
         }
     }
-
     Timer {
-        interval: 2000
-        running: true
-        repeat: true
-        triggeredOnStart: true
+        interval: 2000; running: true; repeat: true; triggeredOnStart: true
         onTriggered: { if (!tempProc.running) tempProc.running = true }
     }
-
     Timer {
-        interval: 5000
-        running: true
-        repeat: true
-        triggeredOnStart: true
+        interval: 5000; running: true; repeat: true; triggeredOnStart: true
         onTriggered: {
             if (!wifiProc.running) wifiProc.running = true
             if (!btProc.running) btProc.running = true
         }
     }
-
     Timer {
-        interval: 30000
-        running: true
-        repeat: true
-        triggeredOnStart: true
+        interval: 10000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: { if (!timeProc.running) timeProc.running = true }
+    }
+    Timer {
+        interval: 30000; running: true; repeat: true; triggeredOnStart: true
         onTriggered: { if (!diskProc.running) diskProc.running = true }
     }
 
@@ -600,19 +499,5 @@ Item {
         command: ["sh", "-c", "bluetoothctl devices Connected 2>/dev/null | cut -d' ' -f3- | paste -sd ', ' - | sed 's/^$/NO BT/'"]
         stdout: SplitParser { onRead: (v) => root.sysBt = v.trim() || "NO BT" }
     }
-
-    Process {
-        id: mediaProc
-        running: true
-        command: ["sh", "-c", "~/.dotfiles/.config/eww/scripts/media.sh"]
-        stdout: SplitParser {
-            onRead: (line) => {
-                try {
-                    const obj = JSON.parse(line.trim())
-                    if (obj.title !== undefined) root.mediaTitle = String(obj.title)
-                    if (obj.playing !== undefined) root.mediaPlaying = Boolean(obj.playing)
-                } catch (e) {}
-            }
-        }
-    }
 }
+
