@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import Quickshell.Io
 
 Item {
@@ -10,6 +11,8 @@ Item {
     property bool open: false
     property string query: ""
     property int selectedIndex: 0
+    property int currentTabIndex: 0
+    property var customTabs: []
 
     readonly property color bg: "#fa061120"
     readonly property color bgSlot: "#cc040b16"
@@ -17,15 +20,39 @@ Item {
     readonly property color blueText: "#5ec8ff"
     readonly property color dimText: "#5c7e8c"
     readonly property real skew: 18
+    readonly property real smallSkew: 8
     readonly property int gridCols: 4
+
+    readonly property string configDir: (Quickshell.env("HOME") || "").replace(/\/+$/, "") + "/.config"
+    readonly property string tabsConfigPath: configDir + "/launcher_tabs.json"
+
+    readonly property var tabNames: {
+        const names = ["ALL"]
+        for (let i = 0; i < customTabs.length; i++) {
+            if (customTabs[i] && customTabs[i].name) names.push(customTabs[i].name)
+        }
+        return names
+    }
 
     readonly property var filteredApps: {
         const all = DesktopEntries.applications.values || []
         const q = query.trim().toLowerCase()
         const list = []
+        let allowedKeys = null
+
+        if (currentTabIndex > 0 && (currentTabIndex - 1) < customTabs.length) {
+            const entries = customTabs[currentTabIndex - 1].entries || []
+            allowedKeys = {}
+            for (let k = 0; k < entries.length; k++) allowedKeys[entries[k]] = true
+        }
+
         for (let i = 0; i < all.length; i++) {
             const app = all[i]
             if (!app || app.noDisplay) continue
+            if (allowedKeys !== null) {
+                const key = app.id || app.desktopId || app.name || ""
+                if (!allowedKeys[key]) continue
+            }
             const name = (app.name || "").toLowerCase()
             const execStr = (app.execString || "").toLowerCase()
             if (q.length === 0 || name.includes(q) || execStr.includes(q)) {
@@ -35,10 +62,51 @@ Item {
         return list
     }
 
+    Component.onCompleted: loadTabsProc.running = true
+
     onSelectedIndexChanged: {
         if (open && grid.count > 0) {
             grid.positionViewAtIndex(selectedIndex, GridView.Contain)
         }
+    }
+
+    function resetStateSilent() {
+        currentTabIndex = 0
+        selectedIndex = 0
+        query = ""
+        searchInput.text = ""
+        grid.positionViewAtBeginning()
+    }
+
+    function nextTab() {
+        const len = tabNames.length
+        if (len <= 1) return
+        currentTabIndex = (currentTabIndex + 1) % len
+        selectedIndex = 0
+        grid.positionViewAtBeginning()
+    }
+
+    function prevTab() {
+        const len = tabNames.length
+        if (len <= 1) return
+        currentTabIndex = (currentTabIndex - 1 + len) % len
+        selectedIndex = 0
+        grid.positionViewAtBeginning()
+    }
+
+    function saveTabsToDisk(tabsData) {
+        customTabs = tabsData || []
+        if (currentTabIndex > customTabs.length) currentTabIndex = 0
+        const payload = JSON.stringify(customTabs)
+        saveTabsProc.command = [
+            "sh", "-c",
+            "mkdir -p \"$1\" && printf '%s' \"$2\" > \"$3\"",
+            "--",
+            configDir,
+            payload,
+            tabsConfigPath
+        ]
+        saveTabsProc.running = true
     }
 
     function resolveIconSource(app) {
@@ -51,14 +119,48 @@ Item {
         return ""
     }
 
+    property int closeWsId: 0
+    property string closeWsName: ""
+
+    function closeMenu() {
+        const ws = Hyprland.focusedWorkspace
+        if (open && ws) {
+            closeWsId = ws.id
+            closeWsName = ws.name
+            wsGuard.restart()
+        }
+        open = false
+        resetTimer.restart()
+    }
+
+    Connections {
+        target: Hyprland
+        enabled: wsGuard.running
+
+        function onFocusedWorkspaceChanged() {
+            const ws = Hyprland.focusedWorkspace
+            if (!ws || ws.id === root.closeWsId) return
+            wsGuard.stop()
+            const target = root.closeWsId > 0 ? String(root.closeWsId) : "name:" + root.closeWsName
+            Hyprland.dispatch(Hyprland.usingLua
+                ? "hl.dsp.focus({ workspace = \"" + target + "\" })"
+                : "workspace " + target)
+        }
+    }
+
+    Timer {
+        id: wsGuard
+        interval: 400
+    }
+
     function toggle() {
-        open = !open
-        if (open) {
-            query = ""
-            selectedIndex = 0
-            searchInput.text = ""
-            grid.positionViewAtBeginning()
+        if (!open) {
+            wsGuard.stop()
+            resetStateSilent()
+            open = true
             searchInput.forceActiveFocus()
+        } else {
+            closeMenu()
         }
     }
 
@@ -72,21 +174,62 @@ Item {
                 Quickshell.execDetached(app.command)
             }
         }
-        open = false
+        closeMenu()
+    }
+
+    Timer {
+        id: resetTimer
+        interval: 190
+        repeat: false
+        onTriggered: {
+            if (!root.open) {
+                root.currentTabIndex = 0
+                root.selectedIndex = 0
+                root.query = ""
+            }
+        }
+    }
+
+    Process {
+        id: loadTabsProc
+        property string buffer: ""
+        command: [
+            "sh", "-c",
+            "mkdir -p \"$1\"; if [ -f \"$2\" ]; then cat \"$2\"; else printf '[]' > \"$2\" && echo '[]'; fi",
+            "--",
+            root.configDir,
+            root.tabsConfigPath
+        ]
+        onStarted: buffer = ""
+        stdout: SplitParser {
+            onRead: (line) => { loadTabsProc.buffer += line }
+        }
+        onExited: () => {
+            try {
+                const parsed = JSON.parse(loadTabsProc.buffer)
+                if (Array.isArray(parsed)) root.customTabs = parsed
+            } catch (e) {
+                root.customTabs = []
+            }
+        }
+    }
+
+    Process {
+        id: saveTabsProc
     }
 
     IpcHandler {
         target: "launcher"
         function toggle(): void { root.toggle() }
         function open(): void {
+            wsGuard.stop()
+            root.resetStateSilent()
             root.open = true
-            root.query = ""
-            root.selectedIndex = 0
-            searchInput.text = ""
-            grid.positionViewAtBeginning()
             searchInput.forceActiveFocus()
         }
-        function close(): void { root.open = false }
+        function close(): void {
+            root.closeMenu()
+        }
     }
 
     PanelWindow {
@@ -103,7 +246,7 @@ Item {
 
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
         Item {
             id: content
@@ -124,7 +267,11 @@ Item {
 
             MouseArea {
                 anchors.fill: parent
-                onClicked: root.open = false
+                onClicked: {
+                    if (!tabsEditor.open) {
+                        root.closeMenu()
+                    }
+                }
             }
 
             Column {
@@ -132,8 +279,8 @@ Item {
                 anchors.centerIn: parent
                 anchors.verticalCenterOffset: root.open ? 0 : 12
                 scale: root.open ? 1.0 : 0.97
-                spacing: 10
-                width: 620
+                spacing: 8
+                width: 640
 
                 Behavior on anchors.verticalCenterOffset {
                     NumberAnimation {
@@ -150,20 +297,36 @@ Item {
                 }
 
                 Item {
-                    width: parent.width
-                    height: 36
+                    id: topTab
+                    width: launcherColumn.width
+                    height: 38
 
                     Shape {
-                        anchors.fill: parent
+                        width: topTab.width
+                        height: topTab.height
                         ShapePath {
                             fillColor: root.bg
                             strokeColor: root.accent
                             strokeWidth: 1.5
-                            startX: root.skew; startY: 0
-                            PathLine { x: launcherColumn.width - root.skew; y: 0 }
-                            PathLine { x: launcherColumn.width; y: parent.height }
-                            PathLine { x: 0; y: parent.height }
-                            PathLine { x: root.skew; y: 0 }
+                            startX: root.skew + 10; startY: 0
+                            PathLine { x: topTab.width - root.skew - 10; y: 0 }
+                            PathLine { x: topTab.width - 10; y: topTab.height }
+                            PathLine { x: 10; y: topTab.height }
+                            PathLine { x: root.skew + 10; y: 0 }
+                        }
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: "#6600e5ff"
+                            strokeWidth: 1.5
+                            startX: 0; startY: topTab.height - 6
+                            PathLine { x: 14; y: 6 }
+                        }
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: "#6600e5ff"
+                            strokeWidth: 1.5
+                            startX: topTab.width; startY: topTab.height - 6
+                            PathLine { x: topTab.width - 14; y: 6 }
                         }
                     }
 
@@ -178,24 +341,33 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         Text {
-                            text: "LAUNCHER // APPLICATIONS"
+                            text: "LAUNCHER // " + (root.tabNames[root.currentTabIndex] || "ALL")
                             color: "#e6fbff"
                             font.family: "JetBrainsMono Nerd Font"
                             font.pixelSize: 12
                             font.bold: true
-                            font.letterSpacing: 1.5
+                            font.letterSpacing: 2.0
                             anchors.verticalCenter: parent.verticalCenter
                         }
+                    }
+
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: 160
+                        height: 2
+                        color: root.accent
                     }
                 }
 
                 Item {
                     id: mainCard
-                    width: parent.width
-                    height: 332
+                    width: launcherColumn.width
+                    height: 396
 
                     Shape {
-                        anchors.fill: parent
+                        width: mainCard.width
+                        height: mainCard.height
                         ShapePath {
                             fillColor: root.bg
                             strokeColor: root.accent
@@ -203,10 +375,167 @@ Item {
                             startX: root.skew; startY: 0
                             PathLine { x: mainCard.width - root.skew; y: 0 }
                             PathLine { x: mainCard.width; y: root.skew }
-                            PathLine { x: mainCard.width; y: mainCard.height }
-                            PathLine { x: 0; y: mainCard.height }
+                            PathLine { x: mainCard.width; y: mainCard.height - root.skew }
+                            PathLine { x: mainCard.width - root.skew; y: mainCard.height }
+                            PathLine { x: root.skew; y: mainCard.height }
+                            PathLine { x: 0; y: mainCard.height - root.skew }
                             PathLine { x: 0; y: root.skew }
                             PathLine { x: root.skew; y: 0 }
+                        }
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: "#3300e5ff"
+                            strokeWidth: 1
+                            startX: root.skew + 6; startY: 6
+                            PathLine { x: mainCard.width - root.skew - 6; y: 6 }
+                            PathLine { x: mainCard.width - 6; y: root.skew + 6 }
+                            PathLine { x: mainCard.width - 6; y: mainCard.height - root.skew - 6 }
+                            PathLine { x: mainCard.width - root.skew - 6; y: mainCard.height - 6 }
+                            PathLine { x: root.skew + 6; y: mainCard.height - 6 }
+                            PathLine { x: 6; y: mainCard.height - root.skew - 6 }
+                            PathLine { x: 6; y: root.skew + 6 }
+                            PathLine { x: root.skew + 6; y: 6 }
+                        }
+                        ShapePath {
+                            fillColor: root.accent
+                            strokeColor: "transparent"
+                            startX: 0; startY: 85
+                            PathLine { x: 4; y: 89 }
+                            PathLine { x: 4; y: 165 }
+                            PathLine { x: 0; y: 169 }
+                            PathLine { x: 0; y: 85 }
+                        }
+                        ShapePath {
+                            fillColor: root.accent
+                            strokeColor: "transparent"
+                            startX: mainCard.width; startY: 85
+                            PathLine { x: mainCard.width - 4; y: 89 }
+                            PathLine { x: mainCard.width - 4; y: 165 }
+                            PathLine { x: mainCard.width; y: 169 }
+                            PathLine { x: mainCard.width; y: 85 }
+                        }
+                    }
+
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 5
+                        opacity: 0.04
+                        clip: true
+                        Repeater {
+                            model: 66
+                            Rectangle {
+                                width: parent.width
+                                height: 1
+                                color: root.accent
+                            }
+                        }
+                    }
+
+                    Item {
+                        id: tabsStripRow
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.leftMargin: 26
+                        anchors.rightMargin: 26
+                        anchors.topMargin: 16
+                        height: 30
+
+                        Flickable {
+                            anchors.left: parent.left
+                            anchors.right: editTabsBtn.left
+                            anchors.rightMargin: 12
+                            height: parent.height
+                            contentWidth: tabBarRow.width
+                            contentHeight: height
+                            clip: true
+
+                            Row {
+                                id: tabBarRow
+                                height: parent.height
+                                spacing: 8
+
+                                Repeater {
+                                    model: root.tabNames
+                                    delegate: Rectangle {
+                                        id: tabChip
+                                        required property string modelData
+                                        required property int index
+                                        readonly property bool isActive: index === root.currentTabIndex
+                                        width: Math.max(58, tabLabel.implicitWidth + 26)
+                                        height: 28
+                                        color: isActive ? "#3800e5ff" : root.bgSlot
+                                        border.color: isActive ? root.accent : "#4400e5ff"
+                                        border.width: isActive ? 1.6 : 1
+
+                                        Text {
+                                            id: tabLabel
+                                            anchors.centerIn: parent
+                                            text: tabChip.modelData
+                                            color: tabChip.isActive ? "#e6fbff" : root.blueText
+                                            font.family: "JetBrainsMono Nerd Font"
+                                            font.pixelSize: 10
+                                            font.bold: tabChip.isActive
+                                            font.letterSpacing: 1.0
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            onClicked: {
+                                                root.currentTabIndex = tabChip.index
+                                                root.selectedIndex = 0
+                                                grid.positionViewAtBeginning()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Item {
+                            id: editTabsBtn
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 82
+                            height: 28
+
+                            Shape {
+                                width: editTabsBtn.width
+                                height: editTabsBtn.height
+                                ShapePath {
+                                    fillColor: editTabsArea.containsMouse ? "#3800e5ff" : root.bgSlot
+                                    strokeColor: root.accent
+                                    strokeWidth: 1.2
+                                    startX: root.smallSkew; startY: 0
+                                    PathLine { x: editTabsBtn.width; y: 0 }
+                                    PathLine { x: editTabsBtn.width; y: editTabsBtn.height - root.smallSkew }
+                                    PathLine { x: editTabsBtn.width - root.smallSkew; y: editTabsBtn.height }
+                                    PathLine { x: 0; y: editTabsBtn.height }
+                                    PathLine { x: 0; y: root.smallSkew }
+                                    PathLine { x: root.smallSkew; y: 0 }
+                                }
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "+ TABS"
+                                color: "#e6fbff"
+                                font.family: "JetBrainsMono Nerd Font"
+                                font.pixelSize: 9
+                                font.bold: true
+                                font.letterSpacing: 1.1
+                            }
+
+                            MouseArea {
+                                id: editTabsArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: {
+                                    const startIdx = root.currentTabIndex > 0 ? (root.currentTabIndex - 1) : 0
+                                    tabsEditor.openEditor(root.customTabs, DesktopEntries.applications.values || [], startIdx)
+                                }
+                            }
                         }
                     }
 
@@ -214,21 +543,32 @@ Item {
                         id: headerRow
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        anchors.top: parent.top
+                        anchors.top: tabsStripRow.bottom
                         anchors.leftMargin: 28
                         anchors.rightMargin: 28
-                        anchors.topMargin: 14
-                        height: 18
+                        anchors.topMargin: 10
+                        height: 20
 
-                        Text {
+                        Row {
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "SEARCH / SLOTS"
-                            color: root.accent
-                            font.family: "JetBrainsMono Nerd Font"
-                            font.pixelSize: 11
-                            font.bold: true
-                            font.letterSpacing: 1.2
+                            spacing: 8
+                            Rectangle {
+                                width: 6
+                                height: 6
+                                color: root.accent
+                                rotation: 45
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                            Text {
+                                text: "SEARCH / SLOTS"
+                                color: root.accent
+                                font.family: "JetBrainsMono Nerd Font"
+                                font.pixelSize: 11
+                                font.bold: true
+                                font.letterSpacing: 1.5
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
                         }
 
                         Text {
@@ -239,26 +579,41 @@ Item {
                             font.family: "JetBrainsMono Nerd Font"
                             font.pixelSize: 11
                             font.bold: true
+                            font.letterSpacing: 1.0
                         }
                     }
 
-                    Rectangle {
+                    Item {
                         id: searchBox
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.top: headerRow.bottom
-                        anchors.leftMargin: 24
-                        anchors.rightMargin: 24
-                        anchors.topMargin: 8
-                        height: 38
-                        color: root.bgSlot
-                        border.color: root.accent
-                        border.width: 1
+                        anchors.leftMargin: 26
+                        anchors.rightMargin: 26
+                        anchors.topMargin: 10
+                        height: 40
+
+                        Shape {
+                            width: searchBox.width
+                            height: searchBox.height
+                            ShapePath {
+                                fillColor: root.bgSlot
+                                strokeColor: "#8800e5ff"
+                                strokeWidth: 1.2
+                                startX: root.smallSkew; startY: 0
+                                PathLine { x: searchBox.width; y: 0 }
+                                PathLine { x: searchBox.width; y: searchBox.height - root.smallSkew }
+                                PathLine { x: searchBox.width - root.smallSkew; y: searchBox.height }
+                                PathLine { x: 0; y: searchBox.height }
+                                PathLine { x: 0; y: root.smallSkew }
+                                PathLine { x: root.smallSkew; y: 0 }
+                            }
+                        }
 
                         Row {
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
+                            anchors.leftMargin: 14
+                            anchors.rightMargin: 14
                             spacing: 8
 
                             Text {
@@ -286,7 +641,21 @@ Item {
                                     grid.positionViewAtBeginning()
                                 }
 
-                                Keys.onEscapePressed: root.open = false
+                                Keys.onPressed: (event) => {
+                                    if (event.modifiers & Qt.ShiftModifier) {
+                                        if (event.key === Qt.Key_L) {
+                                            root.nextTab()
+                                            event.accepted = true
+                                        } else if (event.key === Qt.Key_H) {
+                                            root.prevTab()
+                                            event.accepted = true
+                                        }
+                                    }
+                                }
+
+                                Keys.onEscapePressed: {
+                                    root.closeMenu()
+                                }
                                 Keys.onReturnPressed: root.launchSelected()
                                 Keys.onEnterPressed: root.launchSelected()
                                 Keys.onDownPressed: {
@@ -310,7 +679,7 @@ Item {
 
                         Text {
                             anchors.left: parent.left
-                            anchors.leftMargin: 32
+                            anchors.leftMargin: 34
                             anchors.verticalCenter: parent.verticalCenter
                             visible: searchInput.text.length === 0
                             text: "Type a command or name..."
@@ -326,8 +695,10 @@ Item {
                         anchors.right: parent.right
                         anchors.top: searchBox.bottom
                         anchors.bottom: parent.bottom
-                        anchors.margins: 24
-                        anchors.topMargin: 14
+                        anchors.leftMargin: 24
+                        anchors.rightMargin: 24
+                        anchors.topMargin: 12
+                        anchors.bottomMargin: 22
 
                         readonly property int rows: 3
                         cellWidth: Math.floor(width / root.gridCols)
@@ -339,6 +710,7 @@ Item {
                         clip: true
 
                         delegate: Item {
+                            id: appItem
                             required property var modelData
                             required property int index
                             readonly property bool isSelected: index === root.selectedIndex
@@ -346,54 +718,84 @@ Item {
                             width: grid.cellWidth
                             height: grid.cellHeight
 
-                            Rectangle {
+                            Item {
+                                id: slotFrame
                                 anchors.fill: parent
                                 anchors.margins: 4
-                                color: isSelected ? "#3800e5ff" : root.bgSlot
-                                border.color: isSelected ? root.accent : "#5500e5ff"
-                                border.width: isSelected ? 2 : 1
-                            }
 
-                            Column {
-                                anchors.centerIn: parent
-                                spacing: 6
-                                width: parent.width - 16
-
-                                Item {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    width: 36
-                                    height: 36
-
-                                    Image {
-                                        anchors.fill: parent
-                                        source: root.resolveIconSource(modelData)
-                                        sourceSize: Qt.size(64, 64)
-                                        fillMode: Image.PreserveAspectFit
-                                        asynchronous: true
-                                        cache: true
-                                        smooth: true
-                                        visible: status === Image.Ready
-                                    }
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        visible: !modelData.icon
-                                        text: "◈"
-                                        color: isSelected ? root.accent : root.blueText
-                                        font.family: "JetBrainsMono Nerd Font"
-                                        font.pixelSize: 20
+                                Shape {
+                                    width: slotFrame.width
+                                    height: slotFrame.height
+                                    ShapePath {
+                                        fillColor: appItem.isSelected ? "#3800e5ff" : root.bgSlot
+                                        strokeColor: appItem.isSelected ? root.accent : "#4400e5ff"
+                                        strokeWidth: appItem.isSelected ? 1.8 : 1
+                                        startX: root.smallSkew; startY: 0
+                                        PathLine { x: slotFrame.width; y: 0 }
+                                        PathLine { x: slotFrame.width; y: slotFrame.height - root.smallSkew }
+                                        PathLine { x: slotFrame.width - root.smallSkew; y: slotFrame.height }
+                                        PathLine { x: 0; y: slotFrame.height }
+                                        PathLine { x: 0; y: root.smallSkew }
+                                        PathLine { x: root.smallSkew; y: 0 }
                                     }
                                 }
 
-                                Text {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: modelData.name || ""
-                                    color: isSelected ? "#e6fbff" : root.blueText
-                                    font.family: "JetBrainsMono Nerd Font"
-                                    font.pixelSize: 10
-                                    font.bold: isSelected
-                                    elide: Text.ElideRight
+                                Shape {
+                                    width: slotFrame.width
+                                    height: slotFrame.height
+                                    visible: appItem.isSelected
+                                    ShapePath {
+                                        fillColor: root.accent
+                                        strokeColor: "transparent"
+                                        startX: 0; startY: root.smallSkew
+                                        PathLine { x: 4; y: root.smallSkew }
+                                        PathLine { x: 4; y: slotFrame.height }
+                                        PathLine { x: 0; y: slotFrame.height }
+                                        PathLine { x: 0; y: root.smallSkew }
+                                    }
+                                }
+
+                                Column {
+                                    anchors.centerIn: parent
+                                    spacing: 6
+                                    width: parent.width - 14
+
+                                    Item {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        width: 34
+                                        height: 34
+
+                                        Image {
+                                            anchors.fill: parent
+                                            source: root.resolveIconSource(appItem.modelData)
+                                            sourceSize: Qt.size(64, 64)
+                                            fillMode: Image.PreserveAspectFit
+                                            asynchronous: true
+                                            cache: true
+                                            smooth: true
+                                            visible: status === Image.Ready
+                                        }
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            visible: !appItem.modelData.icon
+                                            text: "◈"
+                                            color: appItem.isSelected ? root.accent : root.blueText
+                                            font.family: "JetBrainsMono Nerd Font"
+                                            font.pixelSize: 20
+                                        }
+                                    }
+
+                                    Text {
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: appItem.modelData.name || ""
+                                        color: appItem.isSelected ? "#e6fbff" : root.blueText
+                                        font.family: "JetBrainsMono Nerd Font"
+                                        font.pixelSize: 10
+                                        font.bold: appItem.isSelected
+                                        elide: Text.ElideRight
+                                    }
                                 }
                             }
 
@@ -411,35 +813,43 @@ Item {
                 }
 
                 Item {
-                    width: parent.width
-                    height: 34
+                    id: bottomBar
+                    width: launcherColumn.width
+                    height: 36
 
                     Shape {
-                        anchors.fill: parent
+                        width: bottomBar.width
+                        height: bottomBar.height
                         ShapePath {
                             fillColor: root.bg
                             strokeColor: root.accent
                             strokeWidth: 1.5
-                            startX: 0; startY: 0
-                            PathLine { x: launcherColumn.width; y: 0 }
-                            PathLine { x: launcherColumn.width - root.skew; y: parent.height }
-                            PathLine { x: root.skew; y: parent.height }
-                            PathLine { x: 0; y: 0 }
+                            startX: 10; startY: 0
+                            PathLine { x: bottomBar.width - 10; y: 0 }
+                            PathLine { x: bottomBar.width - root.skew - 10; y: bottomBar.height }
+                            PathLine { x: root.skew + 10; y: bottomBar.height }
+                            PathLine { x: 10; y: 0 }
                         }
                     }
 
                     Text {
                         anchors.centerIn: parent
-                        text: root.filteredApps.length > 0
-                            ? (root.filteredApps[root.selectedIndex]?.name || "").toUpperCase() + "  [ENTER: LAUNCH  |  ESC: EXIT]"
-                            : "NO MATCHES  [ESC: EXIT]"
+                        text: (root.filteredApps.length > 0
+                            ? (root.filteredApps[root.selectedIndex]?.name || "").toUpperCase() + "  "
+                            : "NO MATCHES  ") + "[SHIFT+L/H: TABS  |  ENTER: LAUNCH  |  ESC: EXIT]"
                         color: "#e6fbff"
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 10
                         font.bold: true
-                        font.letterSpacing: 1.0
+                        font.letterSpacing: 1.1
                     }
                 }
+            }
+
+            LauncherTabsEditor {
+                id: tabsEditor
+                onTabsUpdated: (updated) => root.saveTabsToDisk(updated)
+                onClosed: searchInput.forceActiveFocus()
             }
         }
     }

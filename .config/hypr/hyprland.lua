@@ -166,7 +166,7 @@ local rawBind = hl.bind
 hl.bind = function(keys, action, opts)
     opts = opts or {}
     if opts.submap_universal == nil then
-        opts.submap_universal = true
+        opts.submap_universal = false
     end
     return rawBind(keys, action, opts)
 end
@@ -344,6 +344,7 @@ hl.config({
         force_default_wallpaper  = 0,
         disable_hyprland_logo    = true,
         disable_splash_rendering = true,
+        focus_on_activate        = false,
     },
 })
 

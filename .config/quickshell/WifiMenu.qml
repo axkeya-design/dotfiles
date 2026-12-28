@@ -23,7 +23,8 @@ Item {
     readonly property color blueText: "#5ec8ff"
     readonly property color dimText: "#5c7e8c"
     readonly property color critical: "#ff2a6d"
-    readonly property real skew: 16
+    readonly property real skew: 18
+    readonly property real smallSkew: 8
 
     readonly property var filteredItems: {
         const items = [{ ssid: "[ Disconnect ]", isDisconnect: true }]
@@ -157,8 +158,8 @@ Item {
                 anchors.centerIn: parent
                 anchors.verticalCenterOffset: root.open ? 0 : 12
                 scale: root.open ? 1.0 : 0.97
-                spacing: 12
-                width: 560
+                spacing: 8
+                width: 580
 
                 Behavior on anchors.verticalCenterOffset {
                     NumberAnimation {
@@ -177,7 +178,7 @@ Item {
                 Item {
                     id: topTab
                     width: wifiColumn.width
-                    height: 36
+                    height: 38
 
                     Shape {
                         anchors.fill: parent
@@ -185,11 +186,25 @@ Item {
                             fillColor: root.bg
                             strokeColor: root.accent
                             strokeWidth: 1.5
-                            startX: root.skew; startY: 0
-                            PathLine { x: topTab.width - root.skew; y: 0 }
-                            PathLine { x: topTab.width; y: topTab.height }
-                            PathLine { x: 0; y: topTab.height }
-                            PathLine { x: root.skew; y: 0 }
+                            startX: root.skew + 10; startY: 0
+                            PathLine { x: topTab.width - root.skew - 10; y: 0 }
+                            PathLine { x: topTab.width - 10; y: topTab.height }
+                            PathLine { x: 10; y: topTab.height }
+                            PathLine { x: root.skew + 10; y: 0 }
+                        }
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: "#6600e5ff"
+                            strokeWidth: 1.5
+                            startX: 0; startY: topTab.height - 6
+                            PathLine { x: 14; y: 6 }
+                        }
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: "#6600e5ff"
+                            strokeWidth: 1.5
+                            startX: topTab.width; startY: topTab.height - 6
+                            PathLine { x: topTab.width - 14; y: 6 }
                         }
                     }
 
@@ -209,16 +224,24 @@ Item {
                             font.family: "JetBrainsMono Nerd Font"
                             font.pixelSize: 12
                             font.bold: true
-                            font.letterSpacing: 1.5
+                            font.letterSpacing: 2.0
                             anchors.verticalCenter: parent.verticalCenter
                         }
+                    }
+
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: 140
+                        height: 2
+                        color: root.accent
                     }
                 }
 
                 Item {
                     id: mainPanel
                     width: wifiColumn.width
-                    height: 430
+                    height: 440
 
                     Shape {
                         anchors.fill: parent
@@ -229,10 +252,60 @@ Item {
                             startX: root.skew; startY: 0
                             PathLine { x: mainPanel.width - root.skew; y: 0 }
                             PathLine { x: mainPanel.width; y: root.skew }
-                            PathLine { x: mainPanel.width; y: mainPanel.height }
-                            PathLine { x: 0; y: mainPanel.height }
+                            PathLine { x: mainPanel.width; y: mainPanel.height - root.skew }
+                            PathLine { x: mainPanel.width - root.skew; y: mainPanel.height }
+                            PathLine { x: root.skew; y: mainPanel.height }
+                            PathLine { x: 0; y: mainPanel.height - root.skew }
                             PathLine { x: 0; y: root.skew }
                             PathLine { x: root.skew; y: 0 }
+                        }
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: "#3300e5ff"
+                            strokeWidth: 1
+                            startX: root.skew + 6; startY: 6
+                            PathLine { x: mainPanel.width - root.skew - 6; y: 6 }
+                            PathLine { x: mainPanel.width - 6; y: root.skew + 6 }
+                            PathLine { x: mainPanel.width - 6; y: mainPanel.height - root.skew - 6 }
+                            PathLine { x: mainPanel.width - root.skew - 6; y: mainPanel.height - 6 }
+                            PathLine { x: root.skew + 6; y: mainPanel.height - 6 }
+                            PathLine { x: 6; y: mainPanel.height - root.skew - 6 }
+                            PathLine { x: 6; y: root.skew + 6 }
+                            PathLine { x: root.skew + 6; y: 6 }
+                        }
+                        ShapePath {
+                            fillColor: root.accent
+                            strokeColor: "transparent"
+                            startX: 0; startY: 90
+                            PathLine { x: 4; y: 94 }
+                            PathLine { x: 4; y: 176 }
+                            PathLine { x: 0; y: 180 }
+                            PathLine { x: 0; y: 90 }
+                        }
+                        ShapePath {
+                            fillColor: root.accent
+                            strokeColor: "transparent"
+                            startX: mainPanel.width; startY: 90
+                            PathLine { x: mainPanel.width - 4; y: 94 }
+                            PathLine { x: mainPanel.width - 4; y: 176 }
+                            PathLine { x: mainPanel.width; y: 180 }
+                            PathLine { x: mainPanel.width; y: 90 }
+                        }
+                    }
+
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 5
+                        opacity: 0.04
+                        clip: true
+                        Repeater {
+                            model: 70
+                            Rectangle {
+                                width: parent.width
+                                height: 1
+                                color: root.accent
+                            }
                         }
                     }
 
@@ -241,30 +314,56 @@ Item {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.top: parent.top
-                        anchors.leftMargin: 26
-                        anchors.rightMargin: 26
-                        anchors.topMargin: 18
-                        height: 22
+                        anchors.leftMargin: 28
+                        anchors.rightMargin: 28
+                        anchors.topMargin: 20
+                        height: 24
 
-                        Text {
+                        Row {
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
-                            text: root.passwordMode ? ("PASSWORD // " + root.targetSsid) : "AVAILABLE SSIDS"
-                            color: root.accent
-                            font.family: "JetBrainsMono Nerd Font"
-                            font.pixelSize: 11
-                            font.bold: true
-                            font.letterSpacing: 1.1
+                            spacing: 8
+                            Rectangle {
+                                width: 6
+                                height: 6
+                                color: root.accent
+                                rotation: 45
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                            Text {
+                                text: root.passwordMode ? ("PASSWORD // " + root.targetSsid) : "AVAILABLE SSIDS"
+                                color: root.accent
+                                font.family: "JetBrainsMono Nerd Font"
+                                font.pixelSize: 11
+                                font.bold: true
+                                font.letterSpacing: 1.5
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
                         }
 
-                        Rectangle {
+                        Item {
+                            id: scanBtn
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 74
-                            height: 22
-                            color: scanArea.containsMouse ? "#3800e5ff" : root.bgSlot
-                            border.color: root.accent
-                            border.width: 1
+                            width: 82
+                            height: 24
+
+                            Shape {
+                                width: scanBtn.width
+                                height: scanBtn.height
+                                ShapePath {
+                                    fillColor: scanArea.containsMouse ? "#3800e5ff" : root.bgSlot
+                                    strokeColor: root.accent
+                                    strokeWidth: 1.2
+                                    startX: root.smallSkew; startY: 0
+                                    PathLine { x: scanBtn.width; y: 0 }
+                                    PathLine { x: scanBtn.width; y: scanBtn.height - root.smallSkew }
+                                    PathLine { x: scanBtn.width - root.smallSkew; y: scanBtn.height }
+                                    PathLine { x: 0; y: scanBtn.height }
+                                    PathLine { x: 0; y: root.smallSkew }
+                                    PathLine { x: root.smallSkew; y: 0 }
+                                }
+                            }
 
                             Text {
                                 anchors.centerIn: parent
@@ -273,6 +372,7 @@ Item {
                                 font.family: "JetBrainsMono Nerd Font"
                                 font.pixelSize: 9
                                 font.bold: true
+                                font.letterSpacing: 1.2
                             }
 
                             MouseArea {
@@ -284,23 +384,37 @@ Item {
                         }
                     }
 
-                    Rectangle {
+                    Item {
                         id: inputBox
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.top: headerRow.bottom
-                        anchors.leftMargin: 24
-                        anchors.rightMargin: 24
-                        anchors.topMargin: 12
-                        height: 38
-                        color: root.bgSlot
-                        border.color: root.passwordMode ? root.accent : "#6600e5ff"
-                        border.width: 1
+                        anchors.leftMargin: 26
+                        anchors.rightMargin: 26
+                        anchors.topMargin: 14
+                        height: 40
+
+                        Shape {
+                            width: inputBox.width
+                            height: inputBox.height
+                            ShapePath {
+                                fillColor: root.bgSlot
+                                strokeColor: root.passwordMode ? root.accent : "#8800e5ff"
+                                strokeWidth: 1.2
+                                startX: root.smallSkew; startY: 0
+                                PathLine { x: inputBox.width; y: 0 }
+                                PathLine { x: inputBox.width; y: inputBox.height - root.smallSkew }
+                                PathLine { x: inputBox.width - root.smallSkew; y: inputBox.height }
+                                PathLine { x: 0; y: inputBox.height }
+                                PathLine { x: 0; y: root.smallSkew }
+                                PathLine { x: root.smallSkew; y: 0 }
+                            }
+                        }
 
                         Row {
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
+                            anchors.leftMargin: 14
+                            anchors.rightMargin: 14
                             spacing: 8
 
                             Text {
@@ -363,7 +477,7 @@ Item {
 
                         Text {
                             anchors.left: parent.left
-                            anchors.leftMargin: 32
+                            anchors.leftMargin: 34
                             anchors.verticalCenter: parent.verticalCenter
                             visible: (!root.passwordMode && searchInput.text.length === 0) || (root.passwordMode && passwordInput.text.length === 0)
                             text: root.passwordMode ? "Enter Wi-Fi password (empty for open)..." : "Filter SSID..."
@@ -379,59 +493,83 @@ Item {
                         anchors.right: parent.right
                         anchors.top: inputBox.bottom
                         anchors.bottom: parent.bottom
-                        anchors.leftMargin: 24
-                        anchors.rightMargin: 24
+                        anchors.leftMargin: 26
+                        anchors.rightMargin: 26
                         anchors.topMargin: 16
-                        anchors.bottomMargin: 22
+                        anchors.bottomMargin: 26
                         spacing: 8
                         clip: true
 
                         model: root.filteredItems
                         currentIndex: root.selectedIndex
 
-                        delegate: Rectangle {
+                        delegate: Item {
+                            id: netItem
                             required property var modelData
                             required property int index
                             readonly property bool isSelected: index === root.selectedIndex
-
-                            width: listView.width
-                            height: 36
-                            color: isSelected ? "#3800e5ff" : root.bgSlot
-                            border.color: modelData.isDisconnect
+                            readonly property color itemBorderColor: modelData.isDisconnect
                                 ? (isSelected ? root.critical : "#66ff2a6d")
                                 : (isSelected ? root.accent : "#3a00e5ff")
-                            border.width: isSelected ? 2 : 1
 
-                            Rectangle {
-                                visible: isSelected || modelData.isDisconnect
-                                anchors.left: parent.left
-                                anchors.top: parent.top
-                                anchors.bottom: parent.bottom
-                                width: 3
-                                color: modelData.isDisconnect ? root.critical : root.accent
+                            width: listView.width
+                            height: 38
+
+                            Shape {
+                                width: netItem.width
+                                height: netItem.height
+                                ShapePath {
+                                    fillColor: netItem.isSelected ? "#3800e5ff" : root.bgSlot
+                                    strokeColor: netItem.itemBorderColor
+                                    strokeWidth: netItem.isSelected ? 1.8 : 1
+                                    startX: root.smallSkew; startY: 0
+                                    PathLine { x: netItem.width; y: 0 }
+                                    PathLine { x: netItem.width; y: netItem.height - root.smallSkew }
+                                    PathLine { x: netItem.width - root.smallSkew; y: netItem.height }
+                                    PathLine { x: 0; y: netItem.height }
+                                    PathLine { x: 0; y: root.smallSkew }
+                                    PathLine { x: root.smallSkew; y: 0 }
+                                }
+                            }
+
+                            Shape {
+                                width: netItem.width
+                                height: netItem.height
+                                visible: netItem.isSelected || netItem.modelData.isDisconnect
+                                ShapePath {
+                                    fillColor: netItem.modelData.isDisconnect ? root.critical : root.accent
+                                    strokeColor: "transparent"
+                                    startX: 0; startY: root.smallSkew
+                                    PathLine { x: 4; y: root.smallSkew }
+                                    PathLine { x: 4; y: netItem.height }
+                                    PathLine { x: 0; y: netItem.height }
+                                    PathLine { x: 0; y: root.smallSkew }
+                                }
                             }
 
                             Row {
                                 anchors.fill: parent
-                                anchors.leftMargin: 14
-                                anchors.rightMargin: 14
+                                anchors.leftMargin: 16
+                                anchors.rightMargin: 16
                                 spacing: 10
 
                                 Text {
-                                    text: modelData.isDisconnect ? "󰖪" : "󰤨"
-                                    color: modelData.isDisconnect ? root.critical : root.accent
+                                    text: netItem.modelData.isDisconnect ? "󰖪" : "󰤨"
+                                    color: netItem.modelData.isDisconnect ? root.critical : root.accent
                                     font.family: "JetBrainsMono Nerd Font"
                                     font.pixelSize: 13
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
 
                                 Text {
-                                    text: modelData.ssid
-                                    color: isSelected ? "#e6fbff" : root.blueText
+                                    text: netItem.modelData.ssid
+                                    color: netItem.isSelected ? "#e6fbff" : (netItem.modelData.isDisconnect ? root.critical : root.blueText)
                                     font.family: "JetBrainsMono Nerd Font"
                                     font.pixelSize: 12
-                                    font.bold: isSelected
+                                    font.bold: netItem.isSelected || netItem.modelData.isDisconnect
                                     anchors.verticalCenter: parent.verticalCenter
+                                    elide: Text.ElideRight
+                                    width: parent.width - 36
                                 }
                             }
 
@@ -451,7 +589,7 @@ Item {
                 Item {
                     id: bottomBar
                     width: wifiColumn.width
-                    height: 34
+                    height: 36
 
                     Shape {
                         anchors.fill: parent
@@ -459,11 +597,11 @@ Item {
                             fillColor: root.bg
                             strokeColor: root.accent
                             strokeWidth: 1.5
-                            startX: 0; startY: 0
-                            PathLine { x: bottomBar.width; y: 0 }
-                            PathLine { x: bottomBar.width - root.skew; y: bottomBar.height }
-                            PathLine { x: root.skew; y: bottomBar.height }
-                            PathLine { x: 0; y: 0 }
+                            startX: 10; startY: 0
+                            PathLine { x: bottomBar.width - 10; y: 0 }
+                            PathLine { x: bottomBar.width - root.skew - 10; y: bottomBar.height }
+                            PathLine { x: root.skew + 10; y: bottomBar.height }
+                            PathLine { x: 10; y: 0 }
                         }
                     }
 
@@ -476,7 +614,7 @@ Item {
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 10
                         font.bold: true
-                        font.letterSpacing: 1.0
+                        font.letterSpacing: 1.2
                     }
                 }
             }
