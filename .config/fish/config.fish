@@ -25,7 +25,7 @@ if status is-interactive
 	abbr -a clock 'tty-clock -c -C 4 -b'
 	abbr -a lavat 'lavat -c cyan'
 
-	if test -f "$HOME/.config/fish/pokego_autostart"
+	if test -f "$HOME/.cache/pokego_autostart"
         pokego -r 1-8
     end
 

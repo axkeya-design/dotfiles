@@ -1,5 +1,5 @@
 function toggle-pokego --description "Enable and disable pokego autostart"
-    set -l state_file "$HOME/.config/fish/pokego_autostart"
+    set -l state_file "$HOME/.cache/pokego_autostart"
 
     if test -f "$state_file"
         rm -f "$state_file"

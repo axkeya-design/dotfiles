@@ -56,8 +56,8 @@ PanelWindow {
                 color: (value >= (index + 1) * (100 / segments) - 10)
                     ? barColor
                     : "#2200e5ff"
-                border.color: "#4400e5ff"
-                border.width: 0.5
+                border.color: "#2800e5ff"
+                border.width: 1
             }
         }
     }
@@ -70,6 +70,7 @@ PanelWindow {
         height: 30
 
         Shape {
+            preferredRendererType: Shape.CurveRenderer
             anchors.fill: parent
             ShapePath {
                 fillColor: bar.bg
@@ -165,6 +166,7 @@ PanelWindow {
         height: 30
 
         Shape {
+            preferredRendererType: Shape.CurveRenderer
             anchors.fill: parent
             ShapePath {
                 fillColor: bar.bg
@@ -251,6 +253,7 @@ PanelWindow {
         height: 30
 
         Shape {
+            preferredRendererType: Shape.CurveRenderer
             anchors.fill: parent
             ShapePath {
                 fillColor: bar.bg
@@ -554,3 +557,4 @@ PanelWindow {
         }
     }
 }
+

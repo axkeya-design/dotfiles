@@ -140,7 +140,7 @@ Item {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         text: root.dateText
-                        color: root.blueText
+                        color: root.failed ? root.dangerRed : root.blueText
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 20
                     }
@@ -149,7 +149,7 @@ Item {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         text: root.timeText
-                        color: root.borderCyan
+                        color: root.failed ? root.dangerRed : root.borderCyan
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 70
                         font.bold: true
@@ -175,7 +175,7 @@ Item {
                             passwordCharacter: "●"
                             focus: root.locked
                             readOnly: pam.active
-                            color: root.blueText
+                            color: root.failed ? root.dangerRed : root.blueText
                             font.family: "JetBrainsMono Nerd Font"
                             font.pixelSize: 16
                             text: root.password
@@ -210,4 +210,3 @@ Item {
         }
     }
 }
-
