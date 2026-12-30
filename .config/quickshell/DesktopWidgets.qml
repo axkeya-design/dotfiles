@@ -29,8 +29,6 @@ Item {
     property string sysWifi: "OFFLINE"
     property string sysBt: "NO BT"
 
-    // ---------- Плеер (MPRIS) ----------
-    // Играющий плеер, иначе тот, которым управляли последним, иначе первый
     property string lastPlayer: ""
     readonly property var player: {
         const list = Mpris.players.values
@@ -41,7 +39,6 @@ Item {
     readonly property bool mediaPlaying: player !== null && player.isPlaying
     readonly property string mediaTitle: trackName(player)
 
-    // Локальный файл: имя файла. Браузер и потоки: исполнитель и название
     function trackName(p) {
         if (!p) return "No media"
         const url = String((p.metadata && p.metadata["xesam:url"]) || "")
@@ -75,7 +72,14 @@ Item {
         function toggle(): void { root.widgetsVisible = !root.widgetsVisible }
     }
 
-    // ---------- Системная панель ----------
+    AudioVisualizer {
+        visible: root.widgetsVisible
+        bgColor: root.bgMain
+        borderColor: root.borderCyan
+        cyanColor: root.cyan
+        blueMid: root.blueMid
+    }
+
     PanelWindow {
         visible: root.widgetsVisible
         anchors { top: true; right: true }
@@ -225,7 +229,6 @@ Item {
         }
     }
 
-    // ---------- Панель плеера ----------
     PanelWindow {
         visible: root.widgetsVisible
         anchors { top: true; right: true }
@@ -288,7 +291,6 @@ Item {
                     spacing: 8
 
                     Repeater {
-                        // Модель постоянная, поэтому кнопки не пересоздаются
                         model: ["prev", "toggle", "next"]
 
                         delegate: Rectangle {
@@ -306,7 +308,6 @@ Item {
                             Text {
                                 font.family: "JetBrainsMono Nerd Font"
                                 anchors.centerIn: parent
-                                // Играет: значок паузы. Пауза или стоп: значок play
                                 text: btn.modelData === "prev" ? "󰒮"
                                     : btn.modelData === "next" ? "󰒭"
                                     : root.mediaPlaying ? "󰏤" : "󰐊"
@@ -327,7 +328,6 @@ Item {
         }
     }
 
-    // ---------- Веб-приложения ----------
     PanelWindow {
         visible: root.widgetsVisible
         anchors { top: true; right: true }
@@ -413,7 +413,6 @@ Item {
         }
     }
 
-    // ---------- Опрос системы ----------
     Process {
         running: true
         command: ["sh", "-c", "printf '%s@%s' \"${USER:-$(id -un)}\" \"$(hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || echo linux)\""]
@@ -500,4 +499,3 @@ Item {
         stdout: SplitParser { onRead: (v) => root.sysBt = v.trim() || "NO BT" }
     }
 }
-
