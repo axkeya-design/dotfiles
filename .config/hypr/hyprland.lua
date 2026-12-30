@@ -86,37 +86,37 @@ hl.permission("/usr/(lib|libexec|lib64)/xdg-desktop-portal-hyprland", "screencop
 
 hl.config({
     general = {
-        gaps_in          = 5,
-        gaps_out         = 20,
+        gaps_in          = 6,
+        gaps_out         = 16,
         border_size      = 2,
         resize_on_border = false,
         allow_tearing    = false,
         layout           = "scrolling",
 
         col = {
-            active_border   = "rgba(00f0ffff)",
-            inactive_border = "rgba(1a73e8aa)",
+			active_border   = "rgba(00d2e8ff)",
+            inactive_border = "rgba(006e8c66)",
         },
     },
 
     decoration = {
-        rounding         = 0,
-        rounding_power   = 1.0,
+        rounding         = 6,
+        rounding_power   = 2.0,
 
         active_opacity   = 1.0,
         inactive_opacity = 1.0,
 
         shadow = {
             enabled      = true,
-            range        = 4,
+            range        = 6,
             render_power = 3,
-            color        = 0xee1a1a1a,
+            color        = 0x660b1018,
         },
 
         blur = {
             enabled  = true,
             size     = 3,
-            passes   = 1,
+            passes   = 2,
             vibrancy = 0.1696,
         },
     },
