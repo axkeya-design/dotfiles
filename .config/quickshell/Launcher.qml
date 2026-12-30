@@ -214,7 +214,19 @@ Item {
         const list = filteredApps
         if (list.length > 0 && selectedIndex >= 0 && selectedIndex < list.length) {
             const app = list[selectedIndex]
-            if (app && app.execute) {
+            if (app && app.runInTerminal) {
+                Quickshell.execDetached({
+                    command: [
+                        "sh", "-c",
+                        "for t in \"$TERMINAL\" kitty foot alacritty ghostty wezterm konsole gnome-terminal xterm; do " +
+                        "command -v \"$t\" >/dev/null 2>&1 || continue; " +
+                        "case \"${t##*/}\" in gnome-terminal) exec \"$t\" -- \"$@\" ;; *) exec \"$t\" -e \"$@\" ;; esac; " +
+                        "done",
+                        "sh"
+                    ].concat(Array.from(app.command)),
+                    workingDirectory: app.workingDirectory
+                })
+            } else if (app && app.execute) {
                 app.execute()
             } else if (app && app.command && app.command.length > 0) {
                 Quickshell.execDetached(app.command)
