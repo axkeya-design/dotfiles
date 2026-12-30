@@ -62,8 +62,6 @@ Item {
         return list
     }
 
-    Component.onCompleted: loadTabsProc.running = true
-
     onSelectedIndexChanged: {
         if (open && grid.count > 0) {
             grid.positionViewAtIndex(selectedIndex, GridView.Contain)
@@ -109,14 +107,62 @@ Item {
         saveTabsProc.running = true
     }
 
+    // Имя иконки -> путь к файлу (запасной поиск, если тема Qt не нашла)
+    property var iconIndex: ({})
+
+    onOpenChanged: if (open) iconScanProc.running = true
+    Component.onCompleted: {
+        loadTabsProc.running = true
+        iconScanProc.running = true
+    }
+
+    // Чем больше число, тем лучше файл: svg, затем самый крупный размер
+    function iconScore(path) {
+        if (path.endsWith(".svg")) return path.includes("symbolic") ? 1 : 10000
+        const m = path.match(/\/(\d+)x\d+/)
+        return m ? Number(m[1]) : 2
+    }
+
+    function buildIconIndex(output) {
+        const index = {}
+        const scores = {}
+        const lines = output.split("\n")
+        for (let i = 0; i < lines.length; i++) {
+            const path = lines[i]
+            if (!path) continue
+            const key = path.slice(path.lastIndexOf("/") + 1).replace(/\.(svg|png|xpm)$/, "")
+            const score = iconScore(path)
+            if (scores[key] === undefined || score > scores[key]) {
+                scores[key] = score
+                index[key] = "file://" + encodeURI(path).replace(/#/g, "%23").replace(/\?/g, "%3F")
+            }
+        }
+        iconIndex = index
+    }
+
     function resolveIconSource(app) {
-        if (!app) return ""
-        const icon = app.icon || ""
-        if (icon.startsWith("/") || icon.startsWith("file://"))
-            return icon.startsWith("file://") ? icon : ("file://" + icon)
-        if (icon.length > 0)
-            return "image://icon/" + icon
-        return ""
+        const fallback = Quickshell.iconPath("application-x-executable", true)
+        const icon = app ? (app.icon || "") : ""
+        if (icon.length === 0) return fallback
+        if (icon.startsWith("file://") || icon.startsWith("image://")) return icon
+        if (icon.startsWith("/")) return "file://" + icon
+
+        // Некоторые .desktop пишут Icon=name.png вместо Icon=name
+        const name = icon.replace(/\.(svg|png|xpm)$/, "")
+        // true: вернуть "" вместо розово-чёрной клетки, если иконки нет
+        return Quickshell.iconPath(name, true) || iconIndex[name] || fallback
+    }
+
+    Process {
+        id: iconScanProc
+        command: [
+            "sh", "-c",
+            "IFS=:; for d in \"${XDG_DATA_HOME:-$HOME/.local/share}\" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share} /var/lib/flatpak/exports/share \"$HOME/.local/share/flatpak/exports/share\"; do " +
+            "find -L \"$d/icons/hicolor\" \"$d/pixmaps\" \\( -path '*/apps/*' -o -path '*/pixmaps/*' \\) \\( -name '*.svg' -o -name '*.png' -o -name '*.xpm' \\) 2>/dev/null; done"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: root.buildIconIndex(text)
+        }
     }
 
     property int closeWsId: 0
@@ -766,6 +812,7 @@ Item {
                                         height: 34
 
                                         Image {
+                                            id: appIcon
                                             anchors.fill: parent
                                             source: root.resolveIconSource(appItem.modelData)
                                             sourceSize: Qt.size(64, 64)
@@ -778,7 +825,7 @@ Item {
 
                                         Text {
                                             anchors.centerIn: parent
-                                            visible: !appItem.modelData.icon
+                                            visible: appIcon.status === Image.Null || appIcon.status === Image.Error
                                             text: "◈"
                                             color: appItem.isSelected ? root.accent : root.blueText
                                             font.family: "JetBrainsMono Nerd Font"
