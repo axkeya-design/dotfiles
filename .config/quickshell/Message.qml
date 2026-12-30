@@ -20,7 +20,6 @@ Item {
         onNotification: (notif) => {
             notif.tracked = true
 
-            // Если уведомлений больше 3 — закрываем самое старое
             const list = notifServer.trackedNotifications.values
             if (list.length > root.maxVisible) {
                 list[0].expire()
@@ -59,7 +58,6 @@ Item {
             spacing: 8
 
             Repeater {
-                // Показываем не больше 3 последних уведомлений
                 model: {
                     const arr = notifServer.trackedNotifications.values
                     return arr.slice(Math.max(0, arr.length - root.maxVisible))
@@ -84,17 +82,31 @@ Item {
                     width: win.width
                     height: Math.max(76, textCol.implicitHeight + 22)
 
-                    // Автоскрытие через 5 секунд (или по expireTimeout)
                     Timer {
                         interval: (card.modelData.expireTimeout && card.modelData.expireTimeout > 0)
-                            ? card.modelData.expireTimeout * 1000
-                            : 5000
+                            ? Math.min(2500, card.modelData.expireTimeout * 500)
+                            : 2500
                         running: true
                         repeat: false
                         onTriggered: card.modelData.expire()
                     }
 
-                    // 1. Фон и неоновая рамка (острый угол сверху слева)
+                    Behavior on opacity {
+                        OpacityAnimator {
+                            duration: 260
+                            easing.type: Easing.InCubic
+                        }
+                    }
+
+                    ListView.onRemove: SequentialAnimation {
+                        PropertyAction { target: card; property: "ListView.delayRemove"; value: true }
+                        ParallelAnimation {
+                            OpacityAnimator { target: card; to: 0; duration: 240; easing.type: Easing.InCubic }
+                            NumberAnimation { target: card; property: "x"; to: 36; duration: 240; easing.type: Easing.InCubic }
+                        }
+                        PropertyAction { target: card; property: "ListView.delayRemove"; value: false }
+                    }
+
                     Shape {
                         anchors.fill: parent
                         ShapePath {
@@ -110,7 +122,6 @@ Item {
                         }
                     }
 
-                    // 2. Голограмма, строго обрезанная по левому скосу
                     Item {
                         anchors.fill: parent
 
@@ -157,7 +168,6 @@ Item {
                         }
                     }
 
-                    // 3. Правая и верхняя полосы-акценты
                     Rectangle {
                         anchors.right: parent.right
                         anchors.top: parent.top
@@ -173,7 +183,6 @@ Item {
                         color: card.accent
                     }
 
-                    // 4. Слот под иконку / картинку (Cyberpunk HUD)
                     Rectangle {
                         id: iconBox
                         anchors.right: parent.right
@@ -207,7 +216,6 @@ Item {
                         }
                     }
 
-                    // 5. Текст уведомления
                     Column {
                         id: textCol
                         anchors.left: parent.left
@@ -249,7 +257,6 @@ Item {
                         }
                     }
 
-                    // ЛКМ — закрыть это уведомление, ПКМ — закрыть все
                     MouseArea {
                         anchors.fill: parent
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
