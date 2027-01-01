@@ -120,8 +120,12 @@ PanelWindow {
                 model: Hyprland.workspaces.values
                 delegate: Rectangle {
                     required property var modelData
+                    readonly property bool isSpecial:
+                        modelData.name.startsWith("special:") || modelData.id < 0
                     readonly property bool isActive: modelData.focused
-                    width: 22
+
+                    visible: !isSpecial
+                    width: isSpecial ? 0 : 22
                     height: 18
                     color: isActive ? "#3000e5ff" : (hoverArea.containsMouse ? "#202563eb" : "transparent")
                     border.color: isActive ? bar.accent : "transparent"
@@ -557,4 +561,3 @@ PanelWindow {
         }
     }
 }
-
