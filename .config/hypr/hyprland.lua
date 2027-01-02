@@ -89,7 +89,7 @@ hl.config({
         border_size      = 2,
         resize_on_border = false,
         allow_tearing    = false,
-        layout           = "scrolling",
+        layout           = layouts[currentLayout],
 
         col = {
 			active_border   = "rgba(00d2e8ff)",
@@ -393,7 +393,7 @@ hl.bind(mainMod .. " + E",              hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + T",              hl.dsp.exec_cmd(terminal .. " yazi"))
 hl.bind(mainMod .. " + SHIFT + T",      hl.dsp.exec_cmd("cool-retro-term"))
 hl.bind(mainMod .. " + N",              hl.dsp.exec_cmd(terminal .. " -e btop"))
-hl.bind(mainMod .. " + M",              hl.dsp.exec_cmd("qmmp"))
+hl.bind(mainMod .. " + M",              hl.dsp.exec_cmd("tauon"))
 
 ---- Menu --------------------------------------------------------------------
 
@@ -630,8 +630,8 @@ hl.window_rule({
 
 -- 6: Music
 hl.window_rule({
-    name      = "qmmp-workspace",
-    match     = { class = "qmmp" },
+    name      = "tauon-workspace",
+    match     = { class = "tauonmb" },
     workspace = 6,
 })
 
